@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ums_postgres16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-ums_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - ums_pgdata:/var/lib/postgresql/data
+
+volumes:
+  ums_pgdata:

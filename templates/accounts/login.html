@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+
+{% block title %}Giriş Yap - UMS{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-header card-header-ums text-center py-3">
+                <h5 class="mb-0 fw-bold">Üniversite Yönetim Sistemi</h5>
+                <small class="opacity-75">Kullanıcı Girişi</small>
+            </div>
+            <div class="card-body p-4 bg-white">
+                <form method="post" action="{% url 'login' %}">
+                    {% csrf_token %}
+                    {% if next %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                    {% endif %}
+                    <div class="mb-3">
+                        <label for="username" class="form-label fw-semibold">Kullanıcı Adı</label>
+                        <input type="text" class="form-control" id="username" name="username" required autofocus placeholder="Örn: ogr1, hoca1, admin1">
+                    </div>
+                    <div class="mb-4">
+                        <label for="password" class="form-label fw-semibold">Şifre</label>
+                        <input type="password" class="form-control" id="password" name="password" required placeholder="Şifrenizi girin">
+                    </div>
+                    <button type="submit" class="btn btn-ums w-100 fw-semibold">Giriş Yap</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

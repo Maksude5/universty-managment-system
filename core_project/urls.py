@@ -1,0 +1,52 @@
+"""
+URL configuration for core_project.
+"""
+from django.contrib import admin
+from django.urls import path
+
+from apps.accounts.views import login_view, logout_view
+from apps.attendance.views import staff_attendance_entry_view
+from apps.dashboard.views import home_redirect_view
+from apps.enrollment.views import (
+    admin_enrollment_approvals_view,
+    student_course_select_view,
+    student_my_courses_view,
+)
+from apps.grades.views import (
+    staff_course_list_view,
+    staff_grade_entry_view,
+    student_grades_attendance_view,
+)
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('', home_redirect_view, name='home'),
+    path('login/', login_view, name='login'),
+    path('logout/', logout_view, name='logout'),
+    # Student routes
+    path('student/courses/', student_course_select_view, name='student_course_select'),
+    path('student/my-courses/', student_my_courses_view, name='student_my_courses'),
+    path(
+        'student/grades-attendance/',
+        student_grades_attendance_view,
+        name='student_grades_attendance',
+    ),
+    # Academic staff routes
+    path('staff/courses/', staff_course_list_view, name='staff_course_list'),
+    path(
+        'staff/courses/<int:offering_id>/grades/',
+        staff_grade_entry_view,
+        name='staff_grade_entry',
+    ),
+    path(
+        'staff/courses/<int:offering_id>/attendance/',
+        staff_attendance_entry_view,
+        name='staff_attendance_entry',
+    ),
+    # Admin approval route
+    path(
+        'admin-panel/approvals/',
+        admin_enrollment_approvals_view,
+        name='admin_enrollment_approvals',
+    ),
+]

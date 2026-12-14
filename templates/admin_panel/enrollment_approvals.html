@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block title %}Kayıt Onay Paneli - UMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="text-ums fw-bold mb-1">Yönetici Ders Kayıt Onay Ekranı</h4>
+        <p class="text-muted mb-0">Bekleyen (PENDING) ders kayıt başvurularını kontenjan kilidiyle onaylayın veya reddedin.</p>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-light fw-semibold text-ums d-flex justify-content-between align-items-center">
+        <span>Aktif Akademik Dönem Yönetimi</span>
+        {% if active_term %}
+            <span class="badge bg-success">Aktif: {{ active_term.name }}</span>
+        {% else %}
+            <span class="badge bg-secondary">Aktif Dönem Yok</span>
+        {% endif %}
+    </div>
+    <div class="card-body bg-white">
+        <form method="post" class="row g-2 align-items-center">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="set_active_term">
+            <div class="col-md-6">
+                <select name="term_id" class="form-select form-select-sm" required>
+                    {% for t in terms %}
+                        <option value="{{ t.id }}" {% if t.is_active %}selected{% endif %}>
+                            {{ t.name }} ({{ t.start_date|date:"d.m.Y" }} - {{ t.end_date|date:"d.m.Y" }}){% if t.is_active %} — Aktif{% else %} — Pasif{% endif %}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-ums btn-sm">Aktif Dönem Yap</button>
+            </div>
+            <div class="col-12">
+                <small class="text-muted">Aktif dönem seçildiğinde kalan tüm dönemler otomatik olarak pasif duruma alınır.</small>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header card-header-ums fw-semibold">
+        Bekleyen Başvurular ({{ pending_enrollments|length }})
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Öğrenci</th>
+                    <th>Bölüm</th>
+                    <th>Ders</th>
+                    <th>Dönem</th>
+                    <th>Doluluk (Onaylı / Kontenjan)</th>
+                    <th>Başvuru Tarihi</th>
+                    <th>İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for enr in pending_enrollments %}
+                    <tr>
+                        <td>
+                            <strong>{{ enr.student.student_number }}</strong><br>
+                            <small class="text-muted">{{ enr.student.user.get_full_name|default:enr.student.user.username }}</small>
+                        </td>
+                        <td>{{ enr.student.department.code }}</td>
+                        <td>
+                            <span class="fw-bold text-ums">{{ enr.offering.course.code }}</span><br>
+                            <small>{{ enr.offering.course.title }}</small>
+                        </td>
+                        <td>{{ enr.offering.term.name }}</td>
+                        <td>
+                            <span class="fw-semibold">{{ enr.offering.approved_count }} / {{ enr.offering.quota }}</span>
+                            {% if enr.offering.remaining_quota == 0 %}
+                                <span class="badge bg-danger ms-1">Dolu</span>
+                            {% else %}
+                                <span class="badge bg-success ms-1">Kalan: {{ enr.offering.remaining_quota }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ enr.created_at|date:"d.m.Y H:i" }}</td>
+                        <td>
+                            <form method="post" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="enrollment_id" value="{{ enr.id }}">
+                                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm me-1">Onayla</button>
+                                <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">Reddet</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Bekleyen ders kayıt başvurusu bulunmamaktadır.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-light fw-semibold text-ums">
+        Son İşlenen Başvurular
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Öğrenci</th>
+                    <th>Ders</th>
+                    <th>Dönem</th>
+                    <th>Durum</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for enr in recent_enrollments %}
+                    <tr>
+                        <td>{{ enr.student.student_number }} - {{ enr.student.user.get_full_name|default:enr.student.user.username }}</td>
+                        <td>{{ enr.offering.course.code }} - {{ enr.offering.course.title }}</td>
+                        <td>{{ enr.offering.term.name }}</td>
+                        <td>
+                            {% if enr.status == 'APPROVED' %}
+                                <span class="badge bg-success">Onaylandı</span>
+                            {% else %}
+                                <span class="badge bg-danger">Reddedildi</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-3">Henüz sonuçlanmış başvuru yok.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

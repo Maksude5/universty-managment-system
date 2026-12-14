@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block title %}Ders Seçimi - UMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="text-ums fw-bold mb-1">Aktif Dönem Ders Seçimi</h4>
+        <p class="text-muted mb-0">
+            Öğrenci: <strong>{{ student_profile.student_number }}</strong> - {{ student_profile.user.get_full_name|default:student_profile.user.username }}
+            ({{ student_profile.department.code }})
+        </p>
+    </div>
+    <a href="{% url 'student_my_courses' %}" class="btn btn-outline-success btn-sm">Başvurularım &amp; Derslerim</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header card-header-ums fw-semibold">
+        Açılan Dersler
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ders Kodu</th>
+                    <th>Ders Adı</th>
+                    <th>Dönem</th>
+                    <th>Öğretim Üyesi</th>
+                    <th>Kredi / AKTS</th>
+                    <th>Ön Koşullar</th>
+                    <th>Kontenjan</th>
+                    <th>Durum / İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in offering_rows %}
+                    <tr>
+                        <td class="fw-bold text-ums">{{ row.offering.course.code }}</td>
+                        <td>{{ row.offering.course.title }}</td>
+                        <td>{{ row.offering.term.name }}</td>
+                        <td>{{ row.offering.instructor }}</td>
+                        <td>{{ row.offering.course.credits }} / {{ row.offering.course.ects }}</td>
+                        <td>
+                            {% if row.prerequisites %}
+                                {% for pre in row.prerequisites %}
+                                    <span class="badge bg-secondary">{{ pre.code }}</span>
+                                {% endfor %}
+                            {% else %}
+                                <span class="text-muted small">Yok</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="fw-semibold">{{ row.offering.approved_count }} / {{ row.offering.quota }}</span>
+                            {% if row.offering.remaining_quota == 0 %}
+                                <span class="badge bg-danger ms-1">Dolu</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if row.enrollment and row.enrollment.status == 'APPROVED' %}
+                                <span class="badge bg-success">Onaylandı</span>
+                            {% elif row.enrollment and row.enrollment.status == 'PENDING' %}
+                                <span class="badge bg-warning text-dark">Beklemede</span>
+                            {% else %}
+                                <form method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="offering_id" value="{{ row.offering.id }}">
+                                    <button type="submit" class="btn btn-ums btn-sm">
+                                        {% if row.enrollment and row.enrollment.status == 'REJECTED' %}Tekrar Başvur{% else %}Başvur{% endif %}
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">Aktif dönemde açılan ders bulunmamaktadır.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

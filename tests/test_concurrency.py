@@ -1,0 +1,354 @@
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
+import threading
+
+from django.core.exceptions import ValidationError
+from django.db import connections
+from django.test import TestCase, TransactionTestCase
+
+from apps.academics.models import (
+    AcademicTerm,
+    Course,
+    CourseOffering,
+    CoursePrerequisite,
+    Department,
+)
+from apps.accounts.models import AcademicStaffProfile, StudentProfile, User
+from apps.enrollment.models import Enrollment
+from apps.enrollment.services import EnrollmentService
+from apps.grades.models import Grade
+
+
+class PrerequisiteAndGradeTests(TestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(code='CEN', name='Bilgisayar Mühendisliği')
+        self.past_term = AcademicTerm.objects.create(
+            name='2025-2026 Bahar',
+            start_date=date(2026, 2, 15),
+            end_date=date(2026, 6, 15),
+            is_active=False,
+        )
+        self.active_term = AcademicTerm.objects.create(
+            name='2026-2027 Güz',
+            start_date=date(2026, 9, 21),
+            end_date=date(2027, 1, 15),
+            is_active=True,
+        )
+        staff_user = User.objects.create_user(
+            username='hoca_test',
+            password='Test1234!',
+            role=User.Role.ACADEMIC,
+        )
+        self.staff = AcademicStaffProfile.objects.create(user=staff_user, department=self.dept)
+
+        u1 = User.objects.create_user(username='s1', password='Test1234!', role=User.Role.STUDENT)
+        u2 = User.objects.create_user(username='s2', password='Test1234!', role=User.Role.STUDENT)
+        self.s1 = StudentProfile.objects.create(user=u1, department=self.dept, student_number='1001')
+        self.s2 = StudentProfile.objects.create(user=u2, department=self.dept, student_number='1002')
+
+        self.cen101 = Course.objects.create(department=self.dept, code='CEN101', title='Programlama I')
+        self.cen201 = Course.objects.create(department=self.dept, code='CEN201', title='Veri Yapıları')
+        CoursePrerequisite.objects.create(course=self.cen201, prerequisite_course=self.cen101)
+
+        self.past_off_101 = CourseOffering.objects.create(
+            course=self.cen101, term=self.past_term, instructor=self.staff, quota=30
+        )
+        self.off_201 = CourseOffering.objects.create(
+            course=self.cen201, term=self.active_term, instructor=self.staff, quota=30
+        )
+
+    def test_grade_letter_and_pass_calculation(self):
+        enr = Enrollment.objects.create(
+            student=self.s1, offering=self.past_off_101, status=Enrollment.Status.APPROVED
+        )
+        grade = Grade.objects.create(enrollment=enr, score=85)
+        self.assertEqual(grade.letter, 'BA')
+        self.assertTrue(grade.is_passed)
+
+        grade.score = 59
+        grade.save()
+        self.assertEqual(grade.letter, 'FF')
+        self.assertFalse(grade.is_passed)
+
+    def test_prerequisite_validation_blocks_and_allows_enrollment(self):
+        # s2 has no CEN101 grade -> must fail with ValidationError citing CEN101
+        with self.assertRaises(ValidationError) as ctx:
+            EnrollmentService.submit_enrollment_request(self.s2, self.off_201.id)
+        self.assertIn('CEN101', str(ctx.exception))
+
+        # s1 passed CEN101 -> can submit PENDING enrollment for CEN201
+        enr_101 = Enrollment.objects.create(
+            student=self.s1, offering=self.past_off_101, status=Enrollment.Status.APPROVED
+        )
+        Grade.objects.create(enrollment=enr_101, score=85)
+
+        enr_201 = EnrollmentService.submit_enrollment_request(self.s1, self.off_201.id)
+        self.assertEqual(enr_201.status, Enrollment.Status.PENDING)
+
+        # Duplicate PENDING request must raise ValidationError
+        with self.assertRaises(ValidationError):
+            EnrollmentService.submit_enrollment_request(self.s1, self.off_201.id)
+
+    def test_inactive_term_submission_rejected(self):
+        with self.assertRaises(ValidationError):
+            EnrollmentService.submit_enrollment_request(self.s2, self.past_off_101.id)
+
+    def test_activating_term_deactivates_others(self):
+        self.past_term.is_active = True
+        self.past_term.save()
+
+        self.active_term.refresh_from_db()
+        self.past_term.refresh_from_db()
+        self.assertTrue(self.past_term.is_active)
+        self.assertFalse(self.active_term.is_active)
+
+        new_term = AcademicTerm.objects.create(
+            name='2027-2028 Güz',
+            start_date=date(2027, 9, 20),
+            end_date=date(2028, 1, 15),
+            is_active=True,
+        )
+        self.past_term.refresh_from_db()
+        self.active_term.refresh_from_db()
+        self.assertTrue(new_term.is_active)
+        self.assertFalse(self.past_term.is_active)
+        self.assertFalse(self.active_term.is_active)
+
+    def test_admin_panel_and_django_admin_switch_active_term(self):
+        admin_user = User.objects.create_superuser(
+            username='super_term_test',
+            email='admin@ums.edu.tr',
+            password='Test1234!',
+            role=User.Role.ADMIN,
+        )
+        self.client.force_login(admin_user)
+
+        # Switch active term from Admin Panel
+        resp = self.client.post(
+            '/admin-panel/approvals/',
+            {'action': 'set_active_term', 'term_id': self.past_term.id},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.past_term.refresh_from_db()
+        self.active_term.refresh_from_db()
+        self.assertTrue(self.past_term.is_active)
+        self.assertFalse(self.active_term.is_active)
+
+        # Switch back from Django Admin changelist action
+        resp = self.client.post(
+            '/admin/academics/academicterm/',
+            {
+                'action': 'make_active_term',
+                '_selected_action': [str(self.active_term.id)],
+            },
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.past_term.refresh_from_db()
+        self.active_term.refresh_from_db()
+        self.assertTrue(self.active_term.is_active)
+        self.assertFalse(self.past_term.is_active)
+
+
+class PrerequisiteDAGTests(TestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(code='CEN', name='Bilgisayar Mühendisliği')
+        self.c1 = Course.objects.create(department=self.dept, code='CEN101', title='Course 1')
+        self.c2 = Course.objects.create(department=self.dept, code='CEN201', title='Course 2')
+        self.c3 = Course.objects.create(department=self.dept, code='CEN301', title='Course 3')
+        self.c4 = Course.objects.create(department=self.dept, code='CEN401', title='Course 4')
+
+    def test_self_prerequisite_rejected(self):
+        with self.assertRaises(ValidationError):
+            CoursePrerequisite.objects.create(course=self.c1, prerequisite_course=self.c1)
+
+    def test_transitive_cycle_rejected(self):
+        CoursePrerequisite.objects.create(course=self.c2, prerequisite_course=self.c1)
+        CoursePrerequisite.objects.create(course=self.c3, prerequisite_course=self.c2)
+        with self.assertRaises(ValidationError):
+            CoursePrerequisite.objects.create(course=self.c1, prerequisite_course=self.c3)
+
+    def test_valid_diamond_dag_allowed(self):
+        CoursePrerequisite.objects.create(course=self.c2, prerequisite_course=self.c1)
+        CoursePrerequisite.objects.create(course=self.c3, prerequisite_course=self.c1)
+        CoursePrerequisite.objects.create(course=self.c4, prerequisite_course=self.c2)
+        CoursePrerequisite.objects.create(course=self.c4, prerequisite_course=self.c3)
+        self.assertEqual(CoursePrerequisite.objects.count(), 4)
+
+
+class RBACIsolationTests(TestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(code='CEN', name='Bilgisayar Mühendisliği')
+        self.term = AcademicTerm.objects.create(
+            name='2026-2027 Güz',
+            start_date=date(2026, 9, 21),
+            end_date=date(2027, 1, 15),
+            is_active=True,
+        )
+        self.admin_user = User.objects.create_user(
+            username='admin_t', password='Test1234!', role=User.Role.ADMIN
+        )
+        self.hoca1_user = User.objects.create_user(
+            username='hoca1_t', password='Test1234!', role=User.Role.ACADEMIC
+        )
+        self.hoca2_user = User.objects.create_user(
+            username='hoca2_t', password='Test1234!', role=User.Role.ACADEMIC
+        )
+        self.student_user = User.objects.create_user(
+            username='ogr1_t', password='Test1234!', role=User.Role.STUDENT
+        )
+
+        self.hoca1 = AcademicStaffProfile.objects.create(user=self.hoca1_user, department=self.dept)
+        self.hoca2 = AcademicStaffProfile.objects.create(user=self.hoca2_user, department=self.dept)
+        self.student = StudentProfile.objects.create(
+            user=self.student_user, department=self.dept, student_number='2023999'
+        )
+        course = Course.objects.create(department=self.dept, code='CEN101', title='Programlama I')
+        self.offering = CourseOffering.objects.create(
+            course=course, term=self.term, instructor=self.hoca1, quota=30
+        )
+
+    def test_anonymous_redirects_to_login(self):
+        resp = self.client.get('/student/courses/')
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('/login/', resp.url)
+
+    def test_role_isolation_enforces_403(self):
+        self.client.force_login(self.student_user)
+        self.assertEqual(self.client.get('/staff/courses/').status_code, 403)
+        self.assertEqual(self.client.get('/admin-panel/approvals/').status_code, 403)
+
+        self.client.force_login(self.hoca1_user)
+        self.assertEqual(self.client.get('/student/courses/').status_code, 403)
+        self.assertEqual(self.client.get('/admin-panel/approvals/').status_code, 403)
+
+        self.client.force_login(self.admin_user)
+        self.assertEqual(self.client.get('/student/courses/').status_code, 403)
+        self.assertEqual(self.client.get('/staff/courses/').status_code, 403)
+
+    def test_object_level_instructor_isolation(self):
+        self.client.force_login(self.hoca2_user)
+        self.assertEqual(
+            self.client.get(f'/staff/courses/{self.offering.id}/grades/').status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(f'/staff/courses/{self.offering.id}/attendance/').status_code,
+            403,
+        )
+
+        self.client.force_login(self.hoca1_user)
+        self.assertEqual(
+            self.client.get(f'/staff/courses/{self.offering.id}/grades/').status_code,
+            200,
+        )
+
+
+class ConcurrencyEnrollmentTests(TransactionTestCase):
+    def setUp(self):
+        self.dept = Department.objects.create(code='CEN', name='Bilgisayar Mühendisliği')
+        self.term = AcademicTerm.objects.create(
+            name='2026-2027 Güz',
+            start_date=date(2026, 9, 21),
+            end_date=date(2027, 1, 15),
+            is_active=True,
+        )
+        staff_user = User.objects.create_user(
+            username='hoca_conc', password='Test1234!', role=User.Role.ACADEMIC
+        )
+        self.staff = AcademicStaffProfile.objects.create(user=staff_user, department=self.dept)
+        self.course = Course.objects.create(
+            department=self.dept, code='CEN203', title='Sayısal Tasarım'
+        )
+        self.offering = CourseOffering.objects.create(
+            course=self.course,
+            term=self.term,
+            instructor=self.staff,
+            quota=1,
+        )
+
+        self.students = []
+        for idx in range(10):
+            u = User.objects.create_user(
+                username=f'conc_student_{idx}',
+                password='Test1234!',
+                role=User.Role.STUDENT,
+            )
+            sp = StudentProfile.objects.create(
+                user=u,
+                department=self.dept,
+                student_number=f'202600{idx:02d}',
+            )
+            self.students.append(sp)
+
+    def test_concurrent_approvals_never_exceed_quota_of_one(self):
+        # 10 students submit PENDING requests (PENDING does not reserve seats)
+        enrollments = [
+            EnrollmentService.submit_enrollment_request(sp, self.offering.id)
+            for sp in self.students
+        ]
+        self.assertEqual(len(enrollments), 10)
+
+        barrier = threading.Barrier(10)
+
+        def approve_worker(enrollment_id: int):
+            try:
+                barrier.wait(timeout=10)
+                EnrollmentService.approve_enrollment_request(enrollment_id)
+                return ('ok', None)
+            except ValidationError as exc:
+                return ('rejected', str(exc))
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=10) as executor:
+            results = list(executor.map(approve_worker, [e.id for e in enrollments]))
+
+        approved_results = [r for r in results if r[0] == 'ok']
+        rejected_results = [r for r in results if r[0] == 'rejected']
+
+        self.assertEqual(len(approved_results), 1)
+        self.assertEqual(len(rejected_results), 9)
+        for _, err_msg in rejected_results:
+            self.assertIn('Kontenjan dolduğu için onaylanamadı', err_msg)
+
+        self.assertEqual(
+            Enrollment.objects.filter(
+                offering=self.offering, status=Enrollment.Status.APPROVED
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            Enrollment.objects.filter(
+                offering=self.offering, status=Enrollment.Status.PENDING
+            ).count(),
+            9,
+        )
+
+    def test_concurrent_submissions_against_full_quota_rejected(self):
+        first_enr = EnrollmentService.submit_enrollment_request(self.students[0], self.offering.id)
+        EnrollmentService.approve_enrollment_request(first_enr.id)
+
+        other_students = self.students[1:]
+        barrier = threading.Barrier(len(other_students))
+
+        def submit_worker(student_profile):
+            try:
+                barrier.wait(timeout=10)
+                EnrollmentService.submit_enrollment_request(student_profile, self.offering.id)
+                return ('ok', None)
+            except ValidationError as exc:
+                return ('rejected', str(exc))
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=len(other_students)) as executor:
+            results = list(executor.map(submit_worker, other_students))
+
+        self.assertTrue(all(status == 'rejected' for status, _ in results))
+        self.assertTrue(all('Kontenjan dolu' in msg for _, msg in results))
+        self.assertEqual(
+            Enrollment.objects.filter(
+                offering=self.offering, status=Enrollment.Status.APPROVED
+            ).count(),
+            1,
+        )

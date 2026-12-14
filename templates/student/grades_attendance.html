@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}Notlar ve Yoklama - UMS{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <h4 class="text-ums fw-bold mb-1">Not ve Yoklama Durumum</h4>
+    <p class="text-muted mb-0">
+        {{ student_profile.student_number }} - {{ student_profile.user.get_full_name|default:student_profile.user.username }} (Salt Okunur)
+    </p>
+</div>
+
+{% for row in rows %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header card-header-ums d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">{{ row.enrollment.offering.course.code }} - {{ row.enrollment.offering.course.title }}</span>
+            <span class="small opacity-75">{{ row.enrollment.offering.term.name }} | {{ row.enrollment.offering.instructor }}</span>
+        </div>
+        <div class="card-body bg-white">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <h6 class="fw-bold text-ums">Sınav / Başarı Notu</h6>
+                    {% if row.grade %}
+                        <p class="mb-1">Puan: <strong>{{ row.grade.score }}</strong> | Harf Notu: <span class="badge badge-ums">{{ row.grade.letter }}</span></p>
+                        <p class="mb-0">
+                            Durum:
+                            {% if row.grade.is_passed %}
+                                <span class="badge bg-success">Geçti</span>
+                            {% else %}
+                                <span class="badge bg-danger">Kaldı</span>
+                            {% endif %}
+                        </p>
+                    {% else %}
+                        <p class="text-muted mb-0">Henüz not girişi yapılmadı.</p>
+                    {% endif %}
+                </div>
+                <div class="col-md-7">
+                    <h6 class="fw-bold text-ums">Yoklama Özeti ({{ row.total_sessions }} Oturum)</h6>
+                    <div class="mb-2">
+                        <span class="badge bg-success me-1">Geldi: {{ row.present_count }}</span>
+                        <span class="badge bg-danger me-1">Gelmedi: {{ row.absent_count }}</span>
+                        <span class="badge bg-info text-dark">İzinli: {{ row.excused_count }}</span>
+                    </div>
+                    {% if row.session_details %}
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for item in row.session_details %}
+                                <span class="border rounded px-2 py-1 small bg-light">
+                                    Hafta {{ item.session.sequence }} ({{ item.session.session_date|date:"d.m" }}):
+                                    {% if item.record %}
+                                        <strong>{{ item.record.get_status_display }}</strong>
+                                    {% else %}
+                                        <span class="text-muted">Kayıt yok</span>
+                                    {% endif %}
+                                </span>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0">Henüz yoklama oturumu açılmadı.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% empty %}
+    <div class="alert alert-info">Onaylı ders kaydınız bulunmamaktadır.</div>
+{% endfor %}
+{% endblock %}

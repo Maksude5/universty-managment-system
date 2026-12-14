@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+
+{% block title %}Derslerim - UMS{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="text-ums fw-bold mb-1">Derslerim ve Başvurularım</h4>
+        <p class="text-muted mb-0">
+            {{ student_profile.student_number }} - {{ student_profile.user.get_full_name|default:student_profile.user.username }}
+        </p>
+    </div>
+    <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimine Dön</a>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header card-header-ums fw-semibold">
+        Kayıt Başvuruları
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ders Kodu</th>
+                    <th>Ders Adı</th>
+                    <th>Dönem</th>
+                    <th>Öğretim Üyesi</th>
+                    <th>Başvuru Tarihi</th>
+                    <th>Durum</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for enr in enrollments %}
+                    <tr>
+                        <td class="fw-bold text-ums">{{ enr.offering.course.code }}</td>
+                        <td>{{ enr.offering.course.title }}</td>
+                        <td>{{ enr.offering.term.name }}</td>
+                        <td>{{ enr.offering.instructor }}</td>
+                        <td>{{ enr.created_at|date:"d.m.Y H:i" }}</td>
+                        <td>
+                            {% if enr.status == 'APPROVED' %}
+                                <span class="badge bg-success">Onaylandı (APPROVED)</span>
+                            {% elif enr.status == 'PENDING' %}
+                                <span class="badge bg-warning text-dark">Beklemede (PENDING)</span>
+                            {% else %}
+                                <span class="badge bg-danger">Reddedildi (REJECTED)</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">Henüz bir ders kaydı başvurunuz bulunmuyor.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
