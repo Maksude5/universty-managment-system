@@ -9,7 +9,7 @@
 
 {% block responsive %}
 {{ block.super }}
-<link rel="stylesheet" href="{% static 'css/ums_admin.css' %}">
+<link rel="stylesheet" href="{% static 'css/ums_admin.css' %}?v=3">
 {% endblock %}
 
 {% block header %}
@@ -38,15 +38,12 @@
                         </li>
                     {% endif %}
                 </ul>
-                <div class="d-flex flex-wrap align-items-center gap-3 text-white">
+                <div class="d-flex align-items-center gap-3 text-white">
                     <span class="small">
                         {{ user.get_full_name|default:user.username }}
                         <span class="badge bg-light text-dark ms-1">{{ user.get_role_display }}</span>
                     </span>
-                    {% if user.has_usable_password %}
-                        <a href="{% url 'admin:password_change' %}" class="btn btn-outline-light btn-sm opacity-75">Şifre Değiştir</a>
-                    {% endif %}
-                    <form id="logout-form" method="post" action="{% url 'logout' %}" class="m-0">
+                    <form method="post" action="{% url 'logout' %}" class="m-0">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-outline-light btn-sm">Çıkış Yap</button>
                     </form>

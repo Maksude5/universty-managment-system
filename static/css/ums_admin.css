@@ -85,11 +85,23 @@ body {
     background-color: var(--ums-bg) !important;
     color: var(--body-fg);
     font-family: var(--font-family-primary);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.5;
     margin: 0;
     display: flex;
     flex-direction: column;
+}
+
+/* Django base.css'in Bootstrap tipografisini küçültmesini engelle */
+.small {
+    font-size: 0.875em !important;
+}
+
+a.btn:link,
+a.btn:visited,
+a.btn:hover,
+a.btn:focus {
+    text-decoration: none !important;
 }
 
 #container {
@@ -135,23 +147,67 @@ body.popup #content {
 
 .navbar-ums {
     background-color: var(--ums-primary) !important;
+    font-size: 1rem !important;
+    line-height: 1.5 !important;
 }
 
 .navbar-ums .navbar-brand {
     color: #ffffff !important;
-    text-decoration: none;
+    font-size: 1.25rem !important;
+    line-height: inherit !important;
+    text-decoration: none !important;
+}
+
+.navbar-ums .navbar-nav {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    margin-left: 0 !important;
+    padding: 0 !important;
+    list-style: none !important;
+}
+
+.navbar-ums .navbar-nav > li {
+    list-style: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 1rem !important;
+    line-height: 1.5 !important;
 }
 
 .navbar-ums .nav-link {
-    color: rgba(255, 255, 255, 0.8) !important;
-    text-decoration: none;
+    color: rgba(255, 255, 255, 0.55) !important;
+    font-size: 1rem !important;
+    line-height: 1.5 !important;
+    text-decoration: none !important;
     transition: color 0.15s ease;
 }
 
 .navbar-ums .nav-link:hover,
-.navbar-ums .nav-link:focus,
+.navbar-ums .nav-link:focus {
+    color: rgba(255, 255, 255, 0.75) !important;
+}
+
 .navbar-ums .nav-link.active {
     color: #ffffff !important;
+}
+
+.navbar-ums .small {
+    font-size: 0.875em !important;
+    line-height: 1.5 !important;
+}
+
+.navbar-ums .badge {
+    font-size: 0.75em !important;
+    line-height: 1 !important;
+}
+
+.navbar-ums .btn-sm {
+    font-size: 0.875rem !important;
+    line-height: 1.5 !important;
+    padding: 0.25rem 0.5rem !important;
+    font-weight: 400 !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
 }
 
 .navbar-ums a.btn-outline-light:link,
@@ -165,6 +221,36 @@ body.popup #content {
     color: var(--ums-primary-dark) !important;
     background-color: #ffffff !important;
     border-color: #ffffff !important;
+}
+
+a.btn-outline-secondary:link,
+a.btn-outline-secondary:visited {
+    color: #6c757d !important;
+}
+
+a.btn-outline-secondary:hover,
+a.btn-outline-secondary:focus {
+    color: #ffffff !important;
+}
+
+h4.text-ums {
+    padding-bottom: 0 !important;
+}
+
+.card-header h5 {
+    text-transform: none !important;
+    letter-spacing: normal !important;
+}
+
+.list-group {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.list-group > .list-group-item {
+    list-style: none !important;
+    font-size: 1rem;
+    line-height: 1.5;
 }
 
 .btn-ums {
