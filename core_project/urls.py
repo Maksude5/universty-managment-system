@@ -4,6 +4,10 @@ URL configuration for core_project.
 from django.contrib import admin
 from django.urls import path
 
+admin.site.site_header = 'UMS - Sistem Yönetimi'
+admin.site.site_title = 'UMS Yönetim'
+admin.site.index_title = 'Sistem Yönetim Paneli'
+
 from apps.accounts.views import login_view, logout_view
 from apps.attendance.views import staff_attendance_entry_view
 from apps.dashboard.views import (

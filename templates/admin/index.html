@@ -1,0 +1,121 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static admin_filters log %}
+
+{% block coltype %}{% endblock %}
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+
+{% block content %}
+<div class="container px-0">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h4 class="text-ums fw-bold mb-1">Sistem Yönetimi</h4>
+            <p class="text-muted mb-0">Kullanıcıları, akademik dönemleri, dersleri, kayıtları, notları ve yoklamaları yönetin.</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            {% if user.is_admin_role %}
+                <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-ums btn-sm">Genel Bakış</a>
+                <a href="{% url 'admin_enrollment_approvals' %}" class="btn btn-ums btn-sm">Kayıt Onayları</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            {% if app_list %}
+                {% for app in app_list %}
+                    <div class="card shadow-sm border-0 mb-4 overflow-hidden">
+                        <div class="card-header card-header-ums fw-semibold d-flex justify-content-between align-items-center py-2 px-3">
+                            <a href="{{ app.app_url }}" class="text-white text-decoration-none">{{ app.name }}</a>
+                            <span class="badge bg-light text-dark">{{ app.models|length }} modül</span>
+                        </div>
+                        <div class="table-responsive bg-white">
+                            <table class="table table-hover align-middle mb-0 ums-model-table">
+                                <tbody>
+                                    {% for model in app.models %}
+                                        <tr>
+                                            <td>
+                                                {% if model.admin_url %}
+                                                    <a href="{{ model.admin_url }}" class="ums-model-link">{{ model.name }}</a>
+                                                {% else %}
+                                                    <span class="fw-semibold text-ums">{{ model.name }}</span>
+                                                {% endif %}
+                                            </td>
+                                            <td class="text-end text-nowrap">
+                                                {% if model.add_url %}
+                                                    <a href="{{ model.add_url }}" class="btn btn-ums btn-sm me-1">+ Ekle</a>
+                                                {% endif %}
+                                                {% if model.admin_url %}
+                                                    {% if model.view_only %}
+                                                        <a href="{{ model.admin_url }}" class="btn btn-outline-ums btn-sm">Görüntüle</a>
+                                                    {% else %}
+                                                        <a href="{{ model.admin_url }}" class="btn btn-outline-ums btn-sm">Yönet</a>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="card shadow-sm border-0">
+                    <div class="card-body text-center text-muted py-5">
+                        Herhangi bir kaydı görüntüleme veya düzenleme yetkiniz bulunmamaktadır.
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm border-0 overflow-hidden">
+                <div class="card-header bg-light fw-semibold text-ums d-flex justify-content-between align-items-center py-2 px-3">
+                    <span>Son İşlemler</span>
+                    <span class="badge badge-ums">Son 10</span>
+                </div>
+                <div class="card-body p-0 bg-white">
+                    {% get_admin_log 10 as admin_log for_user user %}
+                    {% if not admin_log %}
+                        <div class="p-4 text-center text-muted small">
+                            Henüz kayıtlı bir yönetim işlemi bulunmuyor.
+                        </div>
+                    {% else %}
+                        <ul class="list-group list-group-flush ums-recent-list">
+                            {% for entry in admin_log %}
+                                <li class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div class="small">
+                                            {% if entry.is_deletion or not entry.get_admin_url %}
+                                                <span class="fw-semibold text-dark">{{ entry.object_repr|to_object_display_value }}</span>
+                                            {% else %}
+                                                <a href="{{ entry.get_admin_url }}" class="ums-model-link">{{ entry.object_repr|to_object_display_value }}</a>
+                                            {% endif %}
+                                            <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                                                {% if entry.content_type %}
+                                                    {% filter capfirst %}{{ entry.content_type.name }}{% endfilter %}
+                                                {% else %}
+                                                    Bilinmeyen kayıt
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <span class="badge flex-shrink-0 {% if entry.is_addition %}bg-success{% elif entry.is_change %}badge-ums{% elif entry.is_deletion %}bg-danger{% else %}bg-secondary{% endif %}">
+                                            {% if entry.is_addition %}Eklendi{% elif entry.is_change %}Güncellendi{% elif entry.is_deletion %}Silindi{% else %}İşlem{% endif %}
+                                        </span>
+                                    </div>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block sidebar %}{% endblock %}

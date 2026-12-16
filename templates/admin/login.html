@@ -1,0 +1,75 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}{% if form.errors %}Hata: {% endif %}Yönetici Girişi - UMS{% endblock %}
+{% block bodyclass %}{{ block.super }} login{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-sm border-0 overflow-hidden">
+            <div class="card-header card-header-ums text-center py-3">
+                <h5 class="mb-0 fw-bold">Üniversite Yönetim Sistemi</h5>
+                <small class="opacity-75">Sistem Yönetimi Girişi</small>
+            </div>
+            <div class="card-body p-4 bg-white">
+                {% if form.errors and not form.non_field_errors %}
+                    <div class="alert alert-danger py-2 small" role="alert">
+                        Lütfen aşağıdaki form hatalarını düzeltin.
+                    </div>
+                {% endif %}
+
+                {% if form.non_field_errors %}
+                    {% for error in form.non_field_errors %}
+                        <div class="alert alert-danger py-2 small" role="alert">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+                {% endif %}
+
+                {% if user.is_authenticated %}
+                    <div class="alert alert-warning py-2 small" role="alert">
+                        <strong>{{ username }}</strong> hesabıyla oturum açtınız ancak bu sayfaya erişim yetkiniz yok. Farklı bir yönetici hesabıyla giriş yapabilirsiniz.
+                    </div>
+                {% endif %}
+
+                <form action="{{ app_path }}" method="post" id="login-form">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="{{ form.username.id_for_label }}" class="form-label fw-semibold">Kullanıcı Adı</label>
+                        <input type="text"
+                               class="form-control"
+                               id="{{ form.username.id_for_label }}"
+                               name="{{ form.username.html_name }}"
+                               value="{{ form.username.value|default:'' }}"
+                               required
+                               autofocus
+                               placeholder="Örn: admin1">
+                        {% if form.username.errors %}
+                            <div class="text-danger small mt-1">{{ form.username.errors }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="mb-4">
+                        <label for="{{ form.password.id_for_label }}" class="form-label fw-semibold">Şifre</label>
+                        <input type="password"
+                               class="form-control"
+                               id="{{ form.password.id_for_label }}"
+                               name="{{ form.password.html_name }}"
+                               required
+                               placeholder="Şifrenizi girin">
+                        {% if form.password.errors %}
+                            <div class="text-danger small mt-1">{{ form.password.errors }}</div>
+                        {% endif %}
+                        <input type="hidden" name="next" value="{{ next }}">
+                    </div>
+                    <button type="submit" class="btn btn-ums w-100 fw-semibold">Giriş Yap</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
