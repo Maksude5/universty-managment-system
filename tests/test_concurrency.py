@@ -89,6 +89,29 @@ class PrerequisiteAndGradeTests(TestCase):
         with self.assertRaises(ValidationError):
             EnrollmentService.submit_enrollment_request(self.s1, self.off_201.id)
 
+    def test_approval_rechecks_prerequisites(self):
+        enr_101 = Enrollment.objects.create(
+            student=self.s1, offering=self.past_off_101,
+            status=Enrollment.Status.APPROVED
+        )
+        grade = Grade.objects.create(enrollment=enr_101, score=85)
+
+        enr_201 = EnrollmentService.submit_enrollment_request(
+            self.s1, self.off_201.id
+        )
+        self.assertEqual(enr_201.status, Enrollment.Status.PENDING)
+
+        grade.score = 40
+        grade.save()
+
+        with self.assertRaises(ValidationError) as ctx:
+            EnrollmentService.approve_enrollment_request(enr_201.id)
+
+        self.assertIn('CEN101', str(ctx.exception))
+
+        enr_201.refresh_from_db()
+        self.assertEqual(enr_201.status, Enrollment.Status.PENDING)
+
     def test_inactive_term_submission_rejected(self):
         with self.assertRaises(ValidationError):
             EnrollmentService.submit_enrollment_request(self.s2, self.past_off_101.id)

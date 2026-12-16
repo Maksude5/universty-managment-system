@@ -26,6 +26,24 @@ def _sqlite_fallback_lock():
 
 class EnrollmentService:
     """Concurrency-safe course enrollment and approval service."""
+    @staticmethod
+    def _check_prerequisites(student_profile, offering):
+        prerequisites = CoursePrerequisite.objects.filter(
+            course=offering.course
+        ).select_related('prerequisite_course')
+
+        for prereq in prerequisites:
+            passed = Grade.objects.filter(
+                enrollment__student=student_profile,
+                enrollment__offering__course=prereq.prerequisite_course,
+                is_passed=True,
+            ).exists()
+
+            if not passed:
+                raise ValidationError(
+                    f"Ön koşul sağlanmadı: {prereq.prerequisite_course.code} dersini geçmeniz gerekiyor."
+                )
+
 
     @staticmethod
     def submit_enrollment_request(student_profile, offering_id: int) -> Enrollment:
@@ -61,21 +79,7 @@ class EnrollmentService:
         ):
             raise ValidationError('Bu derse zaten aktif veya bekleyen bir başvurunuz var.')
 
-        prerequisites = CoursePrerequisite.objects.filter(
-            course=offering.course
-        ).select_related('prerequisite_course')
-
-        for prereq in prerequisites:
-            passed = Grade.objects.filter(
-                enrollment__student=student_profile,
-                enrollment__offering__course=prereq.prerequisite_course,
-                is_passed=True,
-            ).exists()
-            if not passed:
-                raise ValidationError(
-                    f"Ön koşul sağlanmadı: {prereq.prerequisite_course.code} dersini geçmeniz gerekiyor."
-                )
-
+        EnrollmentService._check_prerequisites(student_profile, offering)
         approved_count = Enrollment.objects.filter(
             offering=offering,
             status=Enrollment.Status.APPROVED,
@@ -125,6 +129,7 @@ class EnrollmentService:
 
         if enrollment.status != Enrollment.Status.PENDING:
             raise ValidationError('Yalnızca beklemedeki (PENDING) başvurular onaylanabilir.')
+        EnrollmentService._check_prerequisites(enrollment.student, offering)
 
         approved_count = Enrollment.objects.filter(
             offering=offering,
