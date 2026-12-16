@@ -221,6 +221,13 @@
     {% endif %}
 
     <!-- Sade Açılan Dersler Kataloğu -->
+         <div class="mb-3">
+        <input type="search"
+               id="courseSearch"
+               class="form-control"
+               placeholder="Ders kodu veya ders adı ara..."
+               aria-label="Ders ara">
+    </div>
     <div class="card shadow-sm border-0">
         <div class="card-header card-header-ums fw-semibold d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span>
@@ -245,7 +252,7 @@
                         </a>
                     </div>
                 {% endif %}
-                <span class="badge bg-light text-dark">{{ available_rows|length }} ders</span>
+                <span id="courseCount" class="badge bg-light text-dark">{{ available_rows|length }} ders</span>
             </div>
         </div>
         <div class="table-responsive bg-white">
@@ -261,7 +268,8 @@
                 </thead>
                 <tbody>
                     {% for row in available_rows %}
-                        <tr>
+                        <tr class="course-row"
+    data-course="{{ row.offering.course.code }} {{ row.offering.course.title }}">
                             <td>
                                 <span class="fw-bold text-ums">{{ row.offering.course.code }}</span>
                                 <span class="ms-1">{{ row.offering.course.title }}</span>
@@ -331,4 +339,27 @@
         </div>
     </div>
 {% endif %}
+<script>
+    const searchInput = document.getElementById("courseSearch");
+    const courseRows = document.querySelectorAll(".course-row");
+    const courseCount = document.getElementById("courseCount");
+
+    if (searchInput) {
+        searchInput.addEventListener("input", function () {
+            const searchText = this.value.trim().toLocaleLowerCase("tr-TR").replaceAll("ı", "i");
+            let count = 0;
+
+            courseRows.forEach(function (row) {
+                const course = row.dataset.course.toLocaleLowerCase("tr-TR").replaceAll("ı", "i");
+                row.hidden = !course.includes(searchText);
+
+                if (!row.hidden) {
+                    count++;
+                }
+            });
+
+            courseCount.textContent = count + " ders";
+        });
+    }
+</script>
 {% endblock %}
