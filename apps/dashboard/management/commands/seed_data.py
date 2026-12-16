@@ -1,7 +1,8 @@
-from datetime import date
+from datetime import date, timedelta
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 
 from apps.academics.models import (
     AcademicTerm,
@@ -10,6 +11,7 @@ from apps.academics.models import (
     CoursePrerequisite,
     Department,
 )
+from apps.academics.time_service import get_current_time
 from apps.accounts.models import AcademicStaffProfile, StudentProfile, User
 from apps.enrollment.models import Enrollment
 from apps.grades.models import Grade
@@ -22,8 +24,11 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         dept, _ = Department.objects.get_or_create(
             code='CEN',
-            defaults={'name': 'Bilgisayar Mühendisliği'},
+            defaults={'name': 'Bilgisayar Mühendisliği', 'numeric_code': '555'},
         )
+        if dept.numeric_code != '555':
+            dept.numeric_code = '555'
+            dept.save(update_fields=['numeric_code'])
 
         past_term, _ = AcademicTerm.objects.get_or_create(
             name='2025-2026 Bahar',
@@ -33,20 +38,36 @@ class Command(BaseCommand):
                 'is_active': False,
             },
         )
+        now = get_current_time()
         active_term, _ = AcademicTerm.objects.get_or_create(
             name='2026-2027 Güz',
             defaults={
                 'start_date': date(2026, 9, 21),
                 'end_date': date(2027, 1, 15),
+                'registration_start': now - timedelta(days=1),
+                'registration_end': now + timedelta(days=5),
+                'approval_start': now + timedelta(days=5),
+                'approval_end': now + timedelta(days=10),
                 'is_active': True,
             },
         )
+        updated_term_fields = []
         if not active_term.is_active:
             active_term.is_active = True
-            active_term.save(update_fields=['is_active'])
+            updated_term_fields.append('is_active')
+        if active_term.registration_start is None and active_term.registration_end is None:
+            active_term.registration_start = now - timedelta(days=1)
+            active_term.registration_end = now + timedelta(days=5)
+            active_term.approval_start = now + timedelta(days=5)
+            active_term.approval_end = now + timedelta(days=10)
+            updated_term_fields.extend(
+                ['registration_start', 'registration_end', 'approval_start', 'approval_end']
+            )
+        if updated_term_fields:
+            active_term.save(update_fields=updated_term_fields)
 
         # Admin user
-        admin_user, created = User.objects.get_or_create(
+        admin_user, _ = User.objects.get_or_create(
             username='admin1',
             defaults={
                 'first_name': 'Sistem',
@@ -119,79 +140,128 @@ class Command(BaseCommand):
             )
             student_profiles[username] = profile
 
-        # Courses
-        cen101, _ = Course.objects.get_or_create(
-            code='CEN101',
-            defaults={
-                'department': dept,
-                'title': 'Programlama I',
-                'credits': 4,
-                'ects': 6,
-            },
-        )
-        cen201, _ = Course.objects.get_or_create(
-            code='CEN201',
-            defaults={
-                'department': dept,
-                'title': 'Veri Yapıları',
-                'credits': 4,
-                'ects': 6,
-            },
-        )
-        cen203, _ = Course.objects.get_or_create(
-            code='CEN203',
-            defaults={
-                'department': dept,
-                'title': 'Sayısal Tasarım',
-                'credits': 3,
-                'ects': 5,
-            },
-        )
+        # Realistic course catalog supporting 30 / 35 / 45 ECTS testing
+        courses_spec = [
+            ('CEN101', 'Programlama I', Course.CourseType.REQUIRED, 4, 6, 30),
+            ('CEN201', 'Veri Yapıları', Course.CourseType.REQUIRED, 4, 6, 30),
+            ('CEN203', 'Sayısal Tasarım', Course.CourseType.REQUIRED, 3, 5, 1),
+            ('MAT101', 'Matematik I', Course.CourseType.REQUIRED, 4, 6, 40),
+            ('FIZ101', 'Fizik I', Course.CourseType.REQUIRED, 4, 6, 40),
+            ('CEN205', 'Ayrık Matematik', Course.CourseType.REQUIRED, 3, 6, 35),
+            ('CEN207', 'Bilgisayar Organizasyonu', Course.CourseType.REQUIRED, 3, 5, 35),
+            ('CEN209', 'Nesne Yönelimli Programlama', Course.CourseType.REQUIRED, 4, 6, 30),
+            ('SEC201', 'Mühendislik Etiği ve İletişim', Course.CourseType.ELECTIVE, 2, 4, 40),
+            ('SEC202', 'Girişimcilik ve Proje Yönetimi', Course.CourseType.ELECTIVE, 2, 4, 40),
+        ]
+        courses = {}
+        active_offerings = {}
+        for code, title, ctype, credits, ects, quota in courses_spec:
+            course_obj, _ = Course.objects.get_or_create(
+                code=code,
+                defaults={
+                    'department': dept,
+                    'title': title,
+                    'course_type': ctype,
+                    'credits': credits,
+                    'ects': ects,
+                },
+            )
+            courses[code] = course_obj
+            off_obj, _ = CourseOffering.objects.get_or_create(
+                course=course_obj,
+                term=active_term,
+                defaults={
+                    'instructor': staff_profile,
+                    'quota': quota,
+                    'midterm_weight': 40,
+                    'final_weight': 60,
+                },
+            )
+            active_offerings[code] = off_obj
 
-        # Prerequisite: CEN201 requires CEN101
+        # Prerequisite: CEN201 requires CEN101 (min CC)
         CoursePrerequisite.objects.get_or_create(
-            course=cen201,
-            prerequisite_course=cen101,
+            course=courses['CEN201'],
+            prerequisite_course=courses['CEN101'],
             defaults={'min_grade': 'CC'},
         )
 
-        # Active term offerings
-        CourseOffering.objects.get_or_create(
-            course=cen101,
-            term=active_term,
-            defaults={'instructor': staff_profile, 'quota': 30},
-        )
-        CourseOffering.objects.get_or_create(
-            course=cen201,
-            term=active_term,
-            defaults={'instructor': staff_profile, 'quota': 30},
-        )
-        CourseOffering.objects.get_or_create(
-            course=cen203,
-            term=active_term,
-            defaults={'instructor': staff_profile, 'quota': 1},
-        )
-
-        # Past term CEN101 offering & passed grade for ogr1 (score=85, BA, is_passed=True)
+        # Past term CEN101 offering
         past_cen101_offering, _ = CourseOffering.objects.get_or_create(
-            course=cen101,
+            course=courses['CEN101'],
             term=past_term,
-            defaults={'instructor': staff_profile, 'quota': 30},
+            defaults={
+                'instructor': staff_profile,
+                'quota': 30,
+                'midterm_weight': 40,
+                'final_weight': 60,
+            },
         )
-        ogr1_enrollment, _ = Enrollment.objects.get_or_create(
+        now = timezone.now()
+
+        # ogr1: past CEN101 passed with Vize 80 / Final 88 -> 85 (BA, GANO 3.50 >= 3.00 -> 45 AKTS limit)
+        ogr1_past_enr, _ = Enrollment.objects.get_or_create(
             student=student_profiles['ogr1'],
             offering=past_cen101_offering,
             defaults={'status': Enrollment.Status.APPROVED},
         )
-        if ogr1_enrollment.status != Enrollment.Status.APPROVED:
-            ogr1_enrollment.status = Enrollment.Status.APPROVED
-            ogr1_enrollment.save(update_fields=['status'])
+        if ogr1_past_enr.status != Enrollment.Status.APPROVED:
+            ogr1_past_enr.status = Enrollment.Status.APPROVED
+            ogr1_past_enr.save(update_fields=['status'])
 
-        grade_obj, _ = Grade.objects.get_or_create(
-            enrollment=ogr1_enrollment,
-            defaults={'score': 85},
+        ogr1_grade, _ = Grade.objects.get_or_create(
+            enrollment=ogr1_past_enr,
+            defaults={
+                'midterm_score': 80,
+                'final_score': 88,
+                'midterm_approved': True,
+                'midterm_approved_at': now,
+                'final_approved': True,
+                'final_approved_at': now,
+            },
         )
-        grade_obj.score = 85
-        grade_obj.save()
+        ogr1_grade.midterm_score = 80
+        ogr1_grade.final_score = 88
+        ogr1_grade.midterm_approved = True
+        ogr1_grade.midterm_approved_at = ogr1_grade.midterm_approved_at or now
+        ogr1_grade.final_approved = True
+        ogr1_grade.final_approved_at = ogr1_grade.final_approved_at or now
+        ogr1_grade.save()
+
+        # ogr3: past CEN101 with Vize 62 / Final 67 -> 65 (DC, GANO 1.50 < 3.00 -> 35 AKTS limit)
+        ogr3_past_enr, _ = Enrollment.objects.get_or_create(
+            student=student_profiles['ogr3'],
+            offering=past_cen101_offering,
+            defaults={'status': Enrollment.Status.APPROVED},
+        )
+        if ogr3_past_enr.status != Enrollment.Status.APPROVED:
+            ogr3_past_enr.status = Enrollment.Status.APPROVED
+            ogr3_past_enr.save(update_fields=['status'])
+
+        ogr3_grade, _ = Grade.objects.get_or_create(
+            enrollment=ogr3_past_enr,
+            defaults={
+                'midterm_score': 62,
+                'final_score': 67,
+                'midterm_approved': True,
+                'midterm_approved_at': now,
+                'final_approved': True,
+                'final_approved_at': now,
+            },
+        )
+        ogr3_grade.midterm_score = 62
+        ogr3_grade.final_score = 67
+        ogr3_grade.midterm_approved = True
+        ogr3_grade.midterm_approved_at = ogr3_grade.midterm_approved_at or now
+        ogr3_grade.final_approved = True
+        ogr3_grade.final_approved_at = ogr3_grade.final_approved_at or now
+        ogr3_grade.save()
+
+        # Enroll ogr1 in active CEN201 so hoca1 can immediately test midterm/final grading & locking
+        Enrollment.objects.get_or_create(
+            student=student_profiles['ogr1'],
+            offering=active_offerings['CEN201'],
+            defaults={'status': Enrollment.Status.APPROVED},
+        )
 
         self.stdout.write(self.style.SUCCESS('Örnek veriler başarıyla oluşturuldu.'))

@@ -4,11 +4,20 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
 
+from apps.academics.time_service import get_current_time
+
 
 class Department(models.Model):
-    """Academic department."""
+    """Academic department (supports numeric code matching student numbers, e.g. 555)."""
 
     code = models.CharField(max_length=10, unique=True, verbose_name='Bölüm Kodu')
+    numeric_code = models.CharField(
+        max_length=10,
+        blank=True,
+        db_index=True,
+        verbose_name='Sayısal Bölüm Kodu',
+        help_text='Öğrenci numarasındaki bölüm kodu (Örn: 2023555064 için 555)',
+    )
     name = models.CharField(max_length=120, verbose_name='Bölüm Adı')
 
     class Meta:
@@ -16,16 +25,50 @@ class Department(models.Model):
         verbose_name_plural = 'Bölümler'
         ordering = ['code']
 
+    @classmethod
+    def resolve_from_student_number(cls, student_number: str):
+        """
+        Infer Department from standard Turkish university student number format
+        YYYY + DDD + NNN (e.g. '2023555064' -> '555').
+        """
+        digits = ''.join(ch for ch in (student_number or '') if ch.isdigit())
+        if len(digits) < 7:
+            return None
+        dept_digits = digits[4:7]
+        return cls.objects.filter(numeric_code=dept_digits).first()
+
     def __str__(self) -> str:
+        if self.numeric_code:
+            return f"{self.code} ({self.numeric_code}) - {self.name}"
         return f"{self.code} - {self.name}"
 
 
 class AcademicTerm(models.Model):
-    """Academic semester / term."""
+    """Academic semester / term with course registration and admin approval windows."""
 
     name = models.CharField(max_length=50, verbose_name='Dönem Adı')
     start_date = models.DateField(verbose_name='Başlangıç Tarihi')
     end_date = models.DateField(verbose_name='Bitiş Tarihi')
+    registration_start = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Ders Seçim Başlangıcı',
+    )
+    registration_end = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Ders Seçim Bitişi',
+    )
+    approval_start = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Yönetici Onay Başlangıcı',
+    )
+    approval_end = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Yönetici Onay Bitişi',
+    )
     is_active = models.BooleanField(default=False, verbose_name='Aktif Dönem')
 
     class Meta:
@@ -33,8 +76,86 @@ class AcademicTerm(models.Model):
         verbose_name_plural = 'Akademik Dönemler'
         ordering = ['-start_date']
 
+    def clean(self) -> None:
+        super().clean()
+        if (
+            self.registration_start
+            and self.registration_end
+            and self.registration_end <= self.registration_start
+        ):
+            raise ValidationError('Ders seçim bitiş tarihi, başlangıç tarihinden sonra olmalıdır.')
+        if (
+            self.approval_start
+            and self.approval_end
+            and self.approval_end <= self.approval_start
+        ):
+            raise ValidationError('Yönetici onay bitiş tarihi, başlangıç tarihinden sonra olmalıdır.')
+        if (
+            self.registration_end
+            and self.approval_start
+            and self.approval_start < self.registration_end
+        ):
+            raise ValidationError(
+                'Yönetici onay dönemi, ders seçim süresi bitmeden başlayamaz.'
+            )
+
+    @property
+    def is_registration_open(self) -> bool:
+        if not self.is_active:
+            return False
+        if self.registration_start is None and self.registration_end is None:
+            return True
+        now = get_current_time()
+        if self.registration_start and now < self.registration_start:
+            return False
+        if self.registration_end and now > self.registration_end:
+            return False
+        return True
+
+    @property
+    def is_approval_open(self) -> bool:
+        if not self.is_active:
+            return False
+        now = get_current_time()
+        if self.approval_start is None and self.approval_end is None:
+            if self.registration_end is not None:
+                return now > self.registration_end
+            return True
+        if self.approval_start and now < self.approval_start:
+            return False
+        if self.approval_end and now > self.approval_end:
+            return False
+        return True
+
+    @property
+    def registration_phase(self) -> str:
+        """Return REGISTRATION, APPROVAL, UPCOMING, or CLOSED."""
+        if not self.is_active:
+            return 'CLOSED'
+        if self.is_registration_open:
+            return 'REGISTRATION'
+        if self.is_approval_open:
+            return 'APPROVAL'
+        now = get_current_time()
+        if self.registration_start and now < self.registration_start:
+            return 'UPCOMING'
+        if self.approval_start and now < self.approval_start:
+            return 'UPCOMING'
+        return 'CLOSED'
+
+    @property
+    def registration_phase_display(self) -> str:
+        labels = {
+            'REGISTRATION': 'Ders Seçimi Açık',
+            'APPROVAL': 'Yönetici Onay Dönemi',
+            'UPCOMING': 'Kayıt / Onay Dönemi Bekleniyor',
+            'CLOSED': 'Kayıt & Onay Süreci Kapalı',
+        }
+        return labels[self.registration_phase]
+
     @transaction.atomic
     def save(self, *args, **kwargs):
+        self.clean()
         if self.is_active:
             qs = AcademicTerm.objects.filter(is_active=True)
             if self.pk is not None:
@@ -50,6 +171,10 @@ class AcademicTerm(models.Model):
 class Course(models.Model):
     """University course catalog item."""
 
+    class CourseType(models.TextChoices):
+        REQUIRED = 'REQUIRED', 'Zorunlu'
+        ELECTIVE = 'ELECTIVE', 'Seçmeli'
+
     department = models.ForeignKey(
         Department,
         on_delete=models.CASCADE,
@@ -58,6 +183,12 @@ class Course(models.Model):
     )
     code = models.CharField(max_length=15, unique=True, verbose_name='Ders Kodu')
     title = models.CharField(max_length=200, verbose_name='Ders Adı')
+    course_type = models.CharField(
+        max_length=15,
+        choices=CourseType.choices,
+        default=CourseType.REQUIRED,
+        verbose_name='Ders Türü',
+    )
     credits = models.PositiveIntegerField(default=3, verbose_name='Kredi')
     ects = models.PositiveIntegerField(default=5, verbose_name='AKTS')
 
@@ -154,6 +285,16 @@ class CourseOffering(models.Model):
         validators=[MinValueValidator(1)],
         verbose_name='Kontenjan',
     )
+    midterm_weight = models.PositiveIntegerField(
+        default=40,
+        validators=[MinValueValidator(0)],
+        verbose_name='Vize Ağırlığı (%)',
+    )
+    final_weight = models.PositiveIntegerField(
+        default=60,
+        validators=[MinValueValidator(0)],
+        verbose_name='Final Ağırlığı (%)',
+    )
 
     class Meta:
         verbose_name = 'Açılan Ders'
@@ -161,13 +302,27 @@ class CourseOffering(models.Model):
         unique_together = ('course', 'term')
         ordering = ['course__code']
 
+    def clean(self) -> None:
+        super().clean()
+        if self.midterm_weight + self.final_weight != 100:
+            raise ValidationError('Vize ve final ağırlıklarının toplamı 100 olmalıdır.')
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        super().save(*args, **kwargs)
+
     @property
     def approved_count(self) -> int:
         return self.enrollments.filter(status='APPROVED').count()
 
     @property
+    def occupied_count(self) -> int:
+        """Both PENDING and APPROVED enrollments immediately reserve quota."""
+        return self.enrollments.filter(status__in=['PENDING', 'APPROVED']).count()
+
+    @property
     def remaining_quota(self) -> int:
-        return max(0, self.quota - self.approved_count)
+        return max(0, self.quota - self.occupied_count)
 
     def __str__(self) -> str:
         return f"{self.course.code} - {self.course.title} ({self.term.name})"

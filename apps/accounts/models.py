@@ -16,6 +16,15 @@ class User(AbstractUser):
         default=Role.STUDENT,
         verbose_name='Rol',
     )
+    department = models.ForeignKey(
+        'academics.Department',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='admin_users',
+        verbose_name='Sorumlu Bölüm',
+        help_text='Bölüm yöneticisi için bölüm seçin; boş bırakılırsa tüm bölümlere erişir.',
+    )
 
     @property
     def is_student(self) -> bool:
@@ -59,6 +68,23 @@ class StudentProfile(models.Model):
         verbose_name = 'Öğrenci Profili'
         verbose_name_plural = 'Öğrenci Profilleri'
         ordering = ['student_number']
+
+    @property
+    def resolved_department(self):
+        """Return department matched from student_number code if available, else assigned department."""
+        from apps.academics.models import Department
+
+        inferred = Department.resolve_from_student_number(self.student_number)
+        return inferred or self.department
+
+    def save(self, *args, **kwargs):
+        if not self.department_id and self.student_number:
+            from apps.academics.models import Department
+
+            inferred = Department.resolve_from_student_number(self.student_number)
+            if inferred is not None:
+                self.department = inferred
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         full_name = self.user.get_full_name().strip() or self.user.username

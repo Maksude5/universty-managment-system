@@ -11,7 +11,7 @@ def get_dashboard_url_for_user(user) -> str:
     if not user.is_authenticated:
         return settings.LOGIN_URL
     if user.is_admin_role:
-        return reverse('admin_dashboard')
+        return reverse('admin_enrollment_approvals')
     if user.is_academic:
         return reverse('staff_dashboard')
     if user.is_student:

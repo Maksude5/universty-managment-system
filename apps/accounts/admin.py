@@ -6,13 +6,22 @@ from .models import AcademicStaffProfile, StudentProfile, User
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    list_display = ('username', 'email', 'first_name', 'last_name', 'role', 'is_staff', 'is_active')
-    list_filter = ('role', 'is_staff', 'is_superuser', 'is_active')
+    list_display = (
+        'username',
+        'email',
+        'first_name',
+        'last_name',
+        'role',
+        'department',
+        'is_staff',
+        'is_active',
+    )
+    list_filter = ('role', 'department', 'is_staff', 'is_superuser', 'is_active')
     fieldsets = BaseUserAdmin.fieldsets + (
-        ('UMS Rol Bilgisi', {'fields': ('role',)}),
+        ('UMS Rol & Bölüm Bilgisi', {'fields': ('role', 'department')}),
     )
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
-        ('UMS Rol Bilgisi', {'fields': ('role',)}),
+        ('UMS Rol & Bölüm Bilgisi', {'fields': ('role', 'department')}),
     )
 
 

@@ -12,22 +12,74 @@
 
 {% for row in rows %}
     <div class="card shadow-sm border-0 mb-3">
-        <div class="card-header card-header-ums d-flex justify-content-between align-items-center">
-            <span class="fw-semibold">{{ row.enrollment.offering.course.code }} - {{ row.enrollment.offering.course.title }}</span>
-            <span class="small opacity-75">{{ row.enrollment.offering.term.name }} | {{ row.enrollment.offering.instructor }}</span>
+        <div class="card-header card-header-ums d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="fw-semibold">
+                {{ row.enrollment.offering.course.code }} - {{ row.enrollment.offering.course.title }}
+                <span class="badge bg-light text-dark ms-1">{{ row.enrollment.offering.course.ects }} AKTS</span>
+            </span>
+            <span class="small opacity-75">
+                {{ row.enrollment.offering.term.name }} | {{ row.enrollment.offering.instructor }}
+                (Vize %{{ row.enrollment.offering.midterm_weight }} · Final %{{ row.enrollment.offering.final_weight }})
+            </span>
         </div>
         <div class="card-body bg-white">
             <div class="row g-3">
                 <div class="col-md-5">
-                    <h6 class="fw-bold text-ums">Sınav / Başarı Notu</h6>
+                    <h6 class="fw-bold text-ums">Sınav ve Başarı Notları</h6>
                     {% if row.grade %}
-                        <p class="mb-1">Puan: <strong>{{ row.grade.score }}</strong> | Harf Notu: <span class="badge badge-ums">{{ row.grade.letter }}</span></p>
+                        <div class="d-flex flex-wrap gap-2 mb-2">
+                            <div class="border rounded px-3 py-2 bg-light">
+                                <div class="small text-muted">Vize (%{{ row.enrollment.offering.midterm_weight }})</div>
+                                <div class="fw-bold fs-6">
+                                    {% if row.grade.midterm_absent %}
+                                        <span class="text-danger">G (Girmedi)</span>
+                                    {% elif row.grade.midterm_score is not None %}
+                                        {{ row.grade.midterm_score }}
+                                    {% else %}-{% endif %}
+                                    {% if row.grade.midterm_approved %}
+                                        <span class="badge bg-secondary ms-1" style="font-size: 0.65rem;">Onaylı</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="border rounded px-3 py-2 bg-light">
+                                <div class="small text-muted">Final (%{{ row.enrollment.offering.final_weight }})</div>
+                                <div class="fw-bold fs-6">
+                                    {% if row.grade.final_absent %}
+                                        <span class="text-danger">G (Girmedi)</span>
+                                    {% elif row.grade.final_score is not None %}
+                                        {{ row.grade.final_score }}
+                                    {% else %}-{% endif %}
+                                    {% if row.grade.final_approved %}
+                                        <span class="badge bg-secondary ms-1" style="font-size: 0.65rem;">Onaylı</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="border rounded px-3 py-2 bg-light">
+                                <div class="small text-muted">Ara Toplam / Harf</div>
+                                <div class="fw-bold fs-6">
+                                    {% if row.grade.letter %}
+                                        {{ row.grade.score }} <span class="badge badge-ums ms-1">{{ row.grade.letter }}</span>
+                                    {% elif row.grade.subtotal_score is not None %}
+                                        {{ row.grade.subtotal_score }} <span class="text-muted small">/ {{ row.enrollment.offering.midterm_weight }}</span>
+                                    {% else %}
+                                        <span class="text-muted small">Bekleniyor</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
                         <p class="mb-0">
                             Durum:
-                            {% if row.grade.is_passed %}
-                                <span class="badge bg-success">Geçti</span>
+                            {% if row.grade.letter %}
+                                {% if row.grade.is_passed %}
+                                    <span class="badge bg-success">Geçti</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Kaldı</span>
+                                    {% if row.grade.failed_by_final_threshold %}
+                                        <small class="text-danger ms-1">(Final notu {{ final_pass_threshold }} barajının altında)</small>
+                                    {% endif %}
+                                {% endif %}
                             {% else %}
-                                <span class="badge bg-danger">Kaldı</span>
+                                <span class="badge bg-info text-dark">Final Notu Bekleniyor</span>
                             {% endif %}
                         </p>
                     {% else %}
@@ -35,7 +87,18 @@
                     {% endif %}
                 </div>
                 <div class="col-md-7">
-                    <h6 class="fw-bold text-ums">Yoklama Özeti ({{ row.total_sessions }} Oturum)</h6>
+                    <h6 class="fw-bold text-ums d-flex justify-content-between align-items-center">
+                        <span>Yoklama Özeti ({{ row.total_sessions }} Oturum)</span>
+                        {% if row.total_sessions %}
+                            {% if row.is_failed_by_absence %}
+                                <span class="badge bg-danger">Devamsızlık: %{{ row.absence_rate }} (≥%{{ absence_fail_percent }} Kaldı)</span>
+                            {% elif row.absence_rate >= 20 %}
+                                <span class="badge bg-warning text-dark">Devamsızlık: %{{ row.absence_rate }} (Uyarı)</span>
+                            {% else %}
+                                <span class="badge bg-success">Devamsızlık: %{{ row.absence_rate }}</span>
+                            {% endif %}
+                        {% endif %}
+                    </h6>
                     <div class="mb-2">
                         <span class="badge bg-success me-1">Geldi: {{ row.present_count }}</span>
                         <span class="badge bg-danger me-1">Gelmedi: {{ row.absent_count }}</span>

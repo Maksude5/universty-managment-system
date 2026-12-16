@@ -3,77 +3,395 @@
 {% block title %}Not Girişi - {{ offering.course.code }}{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div>
         <h4 class="text-ums fw-bold mb-1">Not Girişi: {{ offering.course.code }} - {{ offering.course.title }}</h4>
-        <p class="text-muted mb-0">{{ offering.term.name }} | Onaylı Öğrenciler</p>
+        <p class="text-muted mb-0">
+            {{ offering.term.name }} |
+            Vize <strong>%{{ offering.midterm_weight }}</strong> · Final <strong>%{{ offering.final_weight }}</strong> ·
+            Final Barajı: <strong>{{ final_pass_threshold }}</strong> ·
+            Devamsızlık Sınırı: <strong>%{{ absence_fail_percent }}</strong>
+        </p>
     </div>
-    <a href="{% url 'staff_course_list' %}" class="btn btn-outline-secondary btn-sm">Derslere Dön</a>
+    <div class="d-flex flex-wrap gap-2">
+        {% if student_rows %}
+            <form method="post" class="d-inline" onsubmit="return confirm('Tüm öğrencilerin vize notları (Girmedi dahil) onaylanıp kilitlenecek ve final girişi açılacaktır. Devam edilsin mi?');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="approve_midterms">
+                <button type="submit"
+                        class="btn btn-warning btn-sm fw-semibold"
+                        {% if not gate.all_midterms_entered or gate.all_midterms_locked %}disabled{% endif %}
+                        title="{% if not gate.all_midterms_entered %}Önce tüm öğrenciler için vize notu girin veya Girmedi (G) işaretleyin{% endif %}">
+                    {% if gate.all_midterms_locked %}Vizeler Kilitlendi ✓{% else %}Vizeleri Onayla &amp; Kilitle{% endif %}
+                </button>
+            </form>
+            <form method="post" class="d-inline" onsubmit="return confirm('Tüm öğrencilerin final notları onaylanıp kilitlenecektir. Devam edilsin mi?');">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="approve_finals">
+                <button type="submit"
+                        class="btn btn-success btn-sm fw-semibold"
+                        {% if not gate.can_enter_finals or not gate.all_finals_entered or gate.all_finals_locked %}disabled{% endif %}>
+                    {% if gate.all_finals_locked %}Finaller Kilitlendi ✓{% else %}Finalleri Onayla &amp; Kilitle{% endif %}
+                </button>
+            </form>
+        {% endif %}
+        <a href="{% url 'staff_course_list' %}" class="btn btn-outline-secondary btn-sm">Derslere Dön</a>
+    </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-header card-header-ums fw-semibold">
-        Öğrenci Not Listesi (0 - 100)
+<!-- İki Aşamalı Not Girişi Durum Çubuğu -->
+<div class="row g-3 mb-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small fw-bold text-ums">1. Aşama: Vize Girişi &amp; Kilitleme</div>
+                    <div class="small text-muted">
+                        Girilen / Girmedi (G): <strong>{{ gate.midterms_entered_count }} / {{ gate.total_students }}</strong> ·
+                        Kilitli: <strong>{{ gate.midterms_locked_count }} / {{ gate.total_students }}</strong>
+                    </div>
+                </div>
+                {% if gate.all_midterms_locked %}
+                    <span class="badge bg-success">Tamamlandı &amp; Kilitli</span>
+                {% elif gate.all_midterms_entered %}
+                    <span class="badge bg-warning text-dark">Onay &amp; Kilit Bekliyor</span>
+                {% else %}
+                    <span class="badge bg-secondary">Eksik Vize Var</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small fw-bold text-ums">2. Aşama: Final Girişi &amp; Kilitleme</div>
+                    <div class="small text-muted">
+                        {% if gate.can_enter_finals %}
+                            Girilen / Girmedi (G): <strong>{{ gate.finals_entered_count }} / {{ gate.total_students }}</strong> ·
+                            Kilitli: <strong>{{ gate.finals_locked_count }} / {{ gate.total_students }}</strong>
+                        {% else %}
+                            Tüm vizeler girilip kilitlenmeden final girişi açılamaz.
+                        {% endif %}
+                    </div>
+                </div>
+                {% if gate.all_finals_locked %}
+                    <span class="badge bg-success">Tamamlandı &amp; Kilitli</span>
+                {% elif gate.can_enter_finals %}
+                    <span class="badge badge-ums">Final Girişi Açık</span>
+                {% else %}
+                    <span class="badge bg-danger">Kilitli</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if not gate.can_enter_finals and student_rows %}
+    <div class="alert alert-warning py-2 small mb-3">
+        <strong>Dikkat:</strong> {{ gate.finals_block_reason }}
+    </div>
+{% endif %}
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header card-header-ums fw-semibold d-flex justify-content-between align-items-center">
+        <span>Öğrenci Vize / Final Not Listesi (0 - 100 veya Girmedi)</span>
+        <span class="badge bg-light text-dark">{{ student_rows|length }} öğrenci</span>
     </div>
     <form method="post" class="bg-white">
         {% csrf_token %}
+        <input type="hidden" name="action" value="save_grades">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th>Öğrenci No</th>
-                        <th>Ad Soyad</th>
-                        <th style="width: 160px;">Puan (0-100)</th>
-                        <th>Harf Notu</th>
+                        <th>Öğrenci</th>
+                        <th style="min-width: 230px;">Vize (%{{ offering.midterm_weight }})</th>
+                        <th style="min-width: 230px;">Final (%{{ offering.final_weight }})</th>
+                        <th>Ara Toplam / Harf</th>
+                        <th>Devamsızlık</th>
                         <th>Durum</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for enr in approved_enrollments %}
+                    {% for row in student_rows %}
+                        {% with enr=row.enrollment g=row.grade %}
                         <tr>
-                            <td class="fw-semibold">{{ enr.student.student_number }}</td>
-                            <td>{{ enr.student.user.get_full_name|default:enr.student.user.username }}</td>
                             <td>
-                                <input type="number"
-                                       name="score_{{ enr.id }}"
-                                       min="0"
-                                       max="100"
-                                       class="form-control form-control-sm"
-                                       value="{% if enr.grade %}{{ enr.grade.score }}{% endif %}"
-                                       placeholder="0-100">
+                                <strong class="text-ums">{{ enr.student.student_number }}</strong><br>
+                                <small class="text-muted">{{ enr.student.user.get_full_name|default:enr.student.user.username }}</small>
                             </td>
                             <td>
-                                {% if enr.grade %}
-                                    <span class="badge badge-ums">{{ enr.grade.letter }}</span>
+                                {% if g and g.is_midterm_locked %}
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        {% if g.midterm_absent %}
+                                            <span class="badge bg-danger">Girmedi (G)</span>
+                                        {% else %}
+                                            <span class="fw-bold fs-6">{{ g.midterm_score }}</span>
+                                        {% endif %}
+                                        <span class="badge bg-secondary">Kilitli</span>
+                                        {% if row.pending_midterm_req %}
+                                            <span class="badge bg-warning text-dark">İzin Bekliyor ({{ row.pending_midterm_req.requested_score }})</span>
+                                        {% else %}
+                                            <button type="button"
+                                                    class="btn btn-outline-danger btn-sm py-0 px-2"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#gradeChangeModal"
+                                                    data-grade-id="{{ g.id }}"
+                                                    data-exam-type="MIDTERM"
+                                                    data-exam-label="Vize"
+                                                    data-student-label="{{ enr.student.student_number }} - {{ enr.student.user.get_full_name|default:enr.student.user.username }}"
+                                                    data-current-score="{{ g.midterm_display }}">
+                                                İzin İste
+                                            </button>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <input type="number"
+                                               name="midterm_{{ enr.id }}"
+                                               id="midterm_input_{{ enr.id }}"
+                                               min="0"
+                                               max="100"
+                                               style="max-width: 85px;"
+                                               class="form-control form-control-sm {% if g and g.midterm_edit_unlocked %}border-success{% endif %}"
+                                               value="{% if g and g.midterm_score is not None %}{{ g.midterm_score }}{% endif %}"
+                                               {% if g and g.midterm_absent %}disabled{% endif %}
+                                               placeholder="0-100">
+                                        <div class="form-check m-0">
+                                            <input class="form-check-input js-absent-toggle"
+                                                   type="checkbox"
+                                                   name="midterm_absent_{{ enr.id }}"
+                                                   id="midterm_absent_{{ enr.id }}"
+                                                   value="1"
+                                                   data-target-input="midterm_input_{{ enr.id }}"
+                                                   {% if g and g.midterm_absent %}checked{% endif %}>
+                                            <label class="form-check-label small text-muted" for="midterm_absent_{{ enr.id }}">Girmedi (G)</label>
+                                        </div>
+                                        {% if g and g.midterm_edit_unlocked %}
+                                            <span class="badge bg-success">İzin Açık</span>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if not gate.can_enter_finals %}
+                                    <span class="text-muted small">Önce tüm vizeleri kilitleyin</span>
+                                {% elif g and g.is_final_locked %}
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        {% if g.final_absent %}
+                                            <span class="badge bg-danger">Girmedi (G)</span>
+                                        {% else %}
+                                            <span class="fw-bold fs-6">{{ g.final_score }}</span>
+                                        {% endif %}
+                                        <span class="badge bg-secondary">Kilitli</span>
+                                        {% if row.pending_final_req %}
+                                            <span class="badge bg-warning text-dark">İzin Bekliyor ({{ row.pending_final_req.requested_score }})</span>
+                                        {% else %}
+                                            <button type="button"
+                                                    class="btn btn-outline-danger btn-sm py-0 px-2"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#gradeChangeModal"
+                                                    data-grade-id="{{ g.id }}"
+                                                    data-exam-type="FINAL"
+                                                    data-exam-label="Final"
+                                                    data-student-label="{{ enr.student.student_number }} - {{ enr.student.user.get_full_name|default:enr.student.user.username }}"
+                                                    data-current-score="{{ g.final_display }}">
+                                                İzin İste
+                                            </button>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <input type="number"
+                                               name="final_{{ enr.id }}"
+                                               id="final_input_{{ enr.id }}"
+                                               min="0"
+                                               max="100"
+                                               style="max-width: 85px;"
+                                               class="form-control form-control-sm {% if g and g.final_edit_unlocked %}border-success{% endif %}"
+                                               value="{% if g and g.final_score is not None %}{{ g.final_score }}{% endif %}"
+                                               {% if g and g.final_absent %}disabled{% endif %}
+                                               placeholder="0-100">
+                                        <div class="form-check m-0">
+                                            <input class="form-check-input js-absent-toggle"
+                                                   type="checkbox"
+                                                   name="final_absent_{{ enr.id }}"
+                                                   id="final_absent_{{ enr.id }}"
+                                                   value="1"
+                                                   data-target-input="final_input_{{ enr.id }}"
+                                                   {% if g and g.final_absent %}checked{% endif %}>
+                                            <label class="form-check-label small text-muted" for="final_absent_{{ enr.id }}">Girmedi (G)</label>
+                                        </div>
+                                        {% if g and g.final_edit_unlocked %}
+                                            <span class="badge bg-success">İzin Açık</span>
+                                        {% endif %}
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if g and g.letter %}
+                                    <strong>{{ g.score }}</strong>
+                                    <span class="badge badge-ums ms-1">{{ g.letter }}</span>
+                                    {% if g.failed_by_final_threshold %}
+                                        <div><small class="text-danger">{% if g.final_absent %}Finale girmedi{% else %}Final barajı (&lt;{{ final_pass_threshold }}){% endif %}</small></div>
+                                    {% endif %}
+                                {% elif g and g.has_midterm_entry %}
+                                    <span class="fw-semibold text-ums">{{ g.subtotal_score }}</span>
+                                    <small class="text-muted">/ {{ offering.midterm_weight }}</small>
                                 {% else %}
                                     <span class="text-muted">-</span>
                                 {% endif %}
                             </td>
                             <td>
-                                {% if enr.grade %}
-                                    {% if enr.grade.is_passed %}
+                                {% if row.total_sessions %}
+                                    {% if row.is_failed_by_absence %}
+                                        <span class="badge bg-danger">%{{ row.absence_rate }} (Devamsız)</span>
+                                    {% elif row.absence_rate >= 20 %}
+                                        <span class="badge bg-warning text-dark">%{{ row.absence_rate }} ({{ row.absent_count }}/{{ row.total_sessions }})</span>
+                                    {% else %}
+                                        <span class="badge bg-light text-dark border">%{{ row.absence_rate }} ({{ row.absent_count }}/{{ row.total_sessions }})</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="text-muted small">Oturum yok</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if g and g.letter %}
+                                    {% if g.is_passed %}
                                         <span class="badge bg-success">Geçti</span>
                                     {% else %}
                                         <span class="badge bg-danger">Kaldı</span>
                                     {% endif %}
+                                {% elif g and g.has_midterm_entry %}
+                                    <span class="badge bg-info text-dark">Vize Girildi</span>
                                 {% else %}
-                                    <span class="text-muted small">Girilmedi</span>
+                                    <span class="text-muted small">Eksik</span>
                                 {% endif %}
                             </td>
                         </tr>
+                        {% endwith %}
                     {% empty %}
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-4">Bu derste onaylı öğrenci bulunmamaktadır.</td>
+                            <td colspan="6" class="text-center text-muted py-4">Bu derste onaylı öğrenci bulunmamaktadır.</td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
-        {% if approved_enrollments %}
+        {% if student_rows %}
             <div class="card-footer bg-white text-end">
                 <button type="submit" class="btn btn-ums fw-semibold">Notları Kaydet</button>
             </div>
         {% endif %}
     </form>
 </div>
+
+{% if offering_requests %}
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-light fw-semibold text-ums">
+        Bu Dersin Not Değişiklik İzni Talepleri
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Öğrenci</th>
+                    <th>Sınav</th>
+                    <th>Mevcut → Önerilen</th>
+                    <th>Gerekçe</th>
+                    <th>Durum</th>
+                    <th>Yönetici Notu</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in offering_requests %}
+                    <tr>
+                        <td>{{ req.grade.enrollment.student.student_number }}</td>
+                        <td>{{ req.get_exam_type_display }}</td>
+                        <td>{{ req.current_score|default:"G" }} → {{ req.requested_score }}</td>
+                        <td class="small">{{ req.reason }}</td>
+                        <td>
+                            {% if req.status == 'PENDING' %}
+                                <span class="badge bg-warning text-dark">Admin Onayı Bekliyor</span>
+                            {% elif req.status == 'APPROVED' %}
+                                <span class="badge bg-success">İzin Verildi</span>
+                            {% else %}
+                                <span class="badge bg-danger">Reddedildi</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ req.admin_note|default:"-" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Admin'den Değişiklik İzni Talep Modalı -->
+<div class="modal fade" id="gradeChangeModal" tabindex="-1" aria-labelledby="gradeChangeModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header card-header-ums">
+                <h5 class="modal-title fw-bold" id="gradeChangeModalLabel">Yöneticiden Not Değişiklik İzni İste</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="request_change">
+                <input type="hidden" name="grade_id" id="modalGradeId">
+                <input type="hidden" name="exam_type" id="modalExamType">
+                <div class="modal-body bg-white">
+                    <div class="mb-3 small text-muted">
+                        Öğrenci: <strong class="text-dark" id="modalStudentLabel"></strong><br>
+                        Sınav: <strong class="text-dark" id="modalExamLabel"></strong> · Mevcut Durum: <strong class="text-dark" id="modalCurrentScore"></strong>
+                    </div>
+                    <div class="mb-3">
+                        <label for="modalRequestedScore" class="form-label fw-semibold">Talep Edilen Yeni Not (0-100)</label>
+                        <input type="number" name="requested_score" id="modalRequestedScore" min="0" max="100" class="form-control" required>
+                    </div>
+                    <div class="mb-0">
+                        <label for="modalReason" class="form-label fw-semibold">Değişiklik Gerekçesi</label>
+                        <textarea name="reason" id="modalReason" rows="3" class="form-control" required placeholder="Örn: Maddi hata / mazeret sınavı sonucu"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-ums btn-sm fw-semibold">Yöneticiye İlet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.js-absent-toggle').forEach(function (checkbox) {
+        checkbox.addEventListener('change', function () {
+            const target = document.getElementById(checkbox.getAttribute('data-target-input'));
+            if (!target) return;
+            if (checkbox.checked) {
+                target.value = '';
+                target.disabled = true;
+            } else {
+                target.disabled = false;
+            }
+        });
+    });
+
+    const modal = document.getElementById('gradeChangeModal');
+    if (!modal) return;
+    modal.addEventListener('show.bs.modal', function (event) {
+        const btn = event.relatedTarget;
+        document.getElementById('modalGradeId').value = btn.getAttribute('data-grade-id');
+        document.getElementById('modalExamType').value = btn.getAttribute('data-exam-type');
+        document.getElementById('modalExamLabel').textContent = btn.getAttribute('data-exam-label');
+        document.getElementById('modalStudentLabel').textContent = btn.getAttribute('data-student-label');
+        document.getElementById('modalCurrentScore').textContent = btn.getAttribute('data-current-score');
+        document.getElementById('modalRequestedScore').value = '';
+        document.getElementById('modalReason').value = '';
+    });
+});
+</script>
 {% endblock %}

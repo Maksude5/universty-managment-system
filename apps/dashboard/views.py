@@ -4,7 +4,8 @@ from django.shortcuts import redirect, render
 from apps.academics.models import AcademicTerm, CourseOffering
 from apps.accounts.decorators import get_dashboard_url_for_user, role_required
 from apps.enrollment.models import Enrollment
-from apps.grades.services import calculate_transcript
+from apps.grades.models import GradeChangeRequest
+from apps.grades.services import calculate_transcript, get_student_ects_policy
 
 
 def home_redirect_view(request):
@@ -13,40 +14,7 @@ def home_redirect_view(request):
 
 @role_required('ADMIN')
 def admin_dashboard_view(request):
-    active_term = AcademicTerm.objects.filter(is_active=True).first()
-    active_offerings = CourseOffering.objects.none()
-    approved_count = 0
-    remaining_seats = 0
-    full_offerings = 0
-
-    if active_term:
-        active_offerings = CourseOffering.objects.filter(term=active_term).annotate(
-            approved_students=Count(
-                'enrollments',
-                filter=Q(enrollments__status=Enrollment.Status.APPROVED),
-            )
-        )
-        approved_count = Enrollment.objects.filter(
-            offering__term=active_term,
-            status=Enrollment.Status.APPROVED,
-        ).count()
-        offering_capacity = active_offerings.values_list('quota', 'approved_students')
-        for quota, students in offering_capacity:
-            remaining_seats += max(0, quota - students)
-            full_offerings += students >= quota
-
-    context = {
-        'active_term': active_term,
-        'pending_count': Enrollment.objects.filter(
-            status=Enrollment.Status.PENDING,
-            offering__term=active_term,
-        ).count() if active_term else 0,
-        'approved_count': approved_count,
-        'offering_count': active_offerings.count(),
-        'remaining_seats': remaining_seats,
-        'full_offering_count': full_offerings,
-    }
-    return render(request, 'dashboard/admin_dashboard.html', context)
+    return redirect('admin_enrollment_approvals')
 
 
 @role_required('ACADEMIC')
@@ -86,6 +54,10 @@ def staff_dashboard_view(request):
         'offering_count': offerings.count(),
         'approved_count': approved_count,
         'session_count': session_count,
+        'pending_change_requests_count': GradeChangeRequest.objects.filter(
+            requested_by=request.user.staff_profile,
+            status=GradeChangeRequest.Status.PENDING,
+        ).count(),
     }
     return render(request, 'dashboard/staff_dashboard.html', context)
 
@@ -115,20 +87,25 @@ def student_dashboard_view(request):
         .order_by('offering__term__start_date', 'offering__term__name', 'offering__course__code')
     )
     transcript = calculate_transcript(transcript_enrollments)
+    ects_policy = get_student_ects_policy(student_profile, active_term)
 
     context = {
         'student_profile': student_profile,
         'active_term': active_term,
         'enrollments': enrollments[:5],
+        'ects_policy': ects_policy,
         'transcript_terms': transcript['term_groups'],
         'transcript_gpa': transcript['gpa'],
         'transcript_has_grades': transcript['gpa'] is not None,
         'transcript_course_count': transcript['graded_course_count'],
+        'academic_standing': transcript['academic_standing'],
+        'academic_standing_badge': transcript['academic_standing_badge'],
         'grading_pending_count': Enrollment.objects.filter(
             student=student_profile,
             status=Enrollment.Status.APPROVED,
-            grade__isnull=True,
-        ).count(),
+        )
+        .filter(Q(grade__isnull=True) | Q(grade__letter=''))
+        .count(),
         'approved_count': enrollments.filter(status=Enrollment.Status.APPROVED).count(),
         'pending_count': enrollments.filter(status=Enrollment.Status.PENDING).count(),
         'rejected_count': enrollments.filter(status=Enrollment.Status.REJECTED).count(),

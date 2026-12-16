@@ -2,6 +2,7 @@
 Django settings for core_project (University Management System - CEN317).
 """
 import os
+import sys
 from pathlib import Path
 from django.contrib.messages import constants as message_constants
 
@@ -134,6 +135,11 @@ LANGUAGE_CODE = 'tr'
 TIME_ZONE = 'Europe/Istanbul'
 USE_I18N = True
 USE_TZ = True
+
+# Use authoritative global network time (NTP/HTTPS) in runtime; disable live network calls during unit tests.
+USE_GLOBAL_TIME = (
+    os.environ.get('USE_GLOBAL_TIME', '1') == '1' and 'test' not in sys.argv
+)
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']

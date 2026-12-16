@@ -18,10 +18,12 @@ from apps.dashboard.views import (
 )
 from apps.enrollment.views import (
     admin_enrollment_approvals_view,
+    admin_student_enrollments_view,
     student_course_select_view,
     student_my_courses_view,
 )
 from apps.grades.views import (
+    admin_grade_change_requests_view,
     staff_course_list_view,
     staff_grade_entry_view,
     student_grades_attendance_view,
@@ -55,10 +57,20 @@ urlpatterns = [
         staff_attendance_entry_view,
         name='staff_attendance_entry',
     ),
-    # Admin approval route
+    # Admin approval routes
     path(
         'admin-panel/approvals/',
         admin_enrollment_approvals_view,
         name='admin_enrollment_approvals',
+    ),
+    path(
+        'admin-panel/approvals/student/<int:student_id>/',
+        admin_student_enrollments_view,
+        name='admin_student_enrollments',
+    ),
+    path(
+        'admin-panel/grade-requests/',
+        admin_grade_change_requests_view,
+        name='admin_grade_change_requests',
     ),
 ]

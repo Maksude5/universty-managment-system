@@ -335,9 +335,11 @@ class ConcurrencyEnrollmentTests(TransactionTestCase):
             self.students.append(sp)
 
     def test_concurrent_approvals_never_exceed_quota_of_one(self):
-        # 10 students submit PENDING requests (PENDING does not reserve seats)
+        # Create 10 PENDING rows directly to stress-test pessimistic row locking on approvals
         enrollments = [
-            EnrollmentService.submit_enrollment_request(sp, self.offering.id)
+            Enrollment.objects.create(
+                student=sp, offering=self.offering, status=Enrollment.Status.PENDING
+            )
             for sp in self.students
         ]
         self.assertEqual(len(enrollments), 10)
@@ -378,12 +380,9 @@ class ConcurrencyEnrollmentTests(TransactionTestCase):
             9,
         )
 
-    def test_concurrent_submissions_against_full_quota_rejected(self):
-        first_enr = EnrollmentService.submit_enrollment_request(self.students[0], self.offering.id)
-        EnrollmentService.approve_enrollment_request(first_enr.id)
-
-        other_students = self.students[1:]
-        barrier = threading.Barrier(len(other_students))
+    def test_concurrent_submissions_immediately_reserve_quota_of_one(self):
+        # 10 students race simultaneously for a single quota=1 seat -> exactly 1 reserves it
+        barrier = threading.Barrier(len(self.students))
 
         def submit_worker(student_profile):
             try:
@@ -395,14 +394,24 @@ class ConcurrencyEnrollmentTests(TransactionTestCase):
             finally:
                 connections.close_all()
 
-        with ThreadPoolExecutor(max_workers=len(other_students)) as executor:
-            results = list(executor.map(submit_worker, other_students))
+        with ThreadPoolExecutor(max_workers=len(self.students)) as executor:
+            results = list(executor.map(submit_worker, self.students))
 
-        self.assertTrue(all(status == 'rejected' for status, _ in results))
-        self.assertTrue(all('Kontenjan dolu' in msg for _, msg in results))
-        self.assertEqual(
-            Enrollment.objects.filter(
-                offering=self.offering, status=Enrollment.Status.APPROVED
-            ).count(),
-            1,
-        )
+        ok_results = [r for r in results if r[0] == 'ok']
+        rejected_results = [r for r in results if r[0] == 'rejected']
+
+        self.assertEqual(len(ok_results), 1)
+        self.assertEqual(len(rejected_results), 9)
+        self.assertTrue(all('Kontenjan dolu' in msg for _, msg in rejected_results))
+        self.assertEqual(self.offering.remaining_quota, 0)
+
+        # When the winning student drops during registration, the seat is immediately freed
+        winning_enr = Enrollment.objects.get(offering=self.offering, status=Enrollment.Status.PENDING)
+        EnrollmentService.drop_enrollment(winning_enr.student, winning_enr.id)
+        self.assertEqual(self.offering.remaining_quota, 1)
+
+        # Another student can immediately claim the released seat
+        other_student = next(s for s in self.students if s.id != winning_enr.student_id)
+        new_enr = EnrollmentService.submit_enrollment_request(other_student, self.offering.id)
+        self.assertEqual(new_enr.status, Enrollment.Status.PENDING)
+        self.assertEqual(self.offering.remaining_quota, 0)

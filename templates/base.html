@@ -72,10 +72,6 @@
                                 <a class="nav-link {% if request.resolver_match.url_name == 'student_my_courses' %}active fw-semibold{% endif %}"
                                    href="{% url 'student_my_courses' %}">Derslerim</a>
                             </li>
-                            <li class="nav-item">
-                                <a class="nav-link {% if request.resolver_match.url_name == 'student_grades_attendance' %}active fw-semibold{% endif %}"
-                                   href="{% url 'student_grades_attendance' %}">Not &amp; Yoklama</a>
-                            </li>
                         {% endif %}
                         {% if user.is_academic %}
                             <li class="nav-item">
@@ -89,12 +85,12 @@
                         {% endif %}
                         {% if user.is_admin_role %}
                             <li class="nav-item">
-                                <a class="nav-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active fw-semibold{% endif %}"
-                                   href="{% url 'admin_dashboard' %}">Genel Bakış</a>
+                                <a class="nav-link {% if request.resolver_match.url_name == 'admin_enrollment_approvals' or request.resolver_match.url_name == 'admin_student_enrollments' %}active fw-semibold{% endif %}"
+                                   href="{% url 'admin_enrollment_approvals' %}">Kayıt Onayları</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link {% if request.resolver_match.url_name == 'admin_enrollment_approvals' %}active fw-semibold{% endif %}"
-                                   href="{% url 'admin_enrollment_approvals' %}">Kayıt Onayları</a>
+                                <a class="nav-link {% if request.resolver_match.url_name == 'admin_grade_change_requests' %}active fw-semibold{% endif %}"
+                                   href="{% url 'admin_grade_change_requests' %}">Not Talepleri</a>
                             </li>
                             <li class="nav-item">
                                 <a class="nav-link" href="/admin/">Django Admin</a>

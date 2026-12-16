@@ -3,60 +3,270 @@
 {% block title %}Derslerim - UMS{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h4 class="text-ums fw-bold mb-1">Derslerim ve Başvurularım</h4>
+        <h4 class="text-ums fw-bold mb-1">Derslerim</h4>
         <p class="text-muted mb-0">
             {{ student_profile.student_number }} - {{ student_profile.user.get_full_name|default:student_profile.user.username }}
+            ({{ student_profile.department.code }})
         </p>
     </div>
-    <div class="d-flex gap-2">
-        <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimine Dön</a>
-        <a href="{% url 'student_grades_attendance' %}" class="btn btn-outline-success btn-sm">Not & Yoklama</a>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimi</a>
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-header card-header-ums fw-semibold">
-        Kayıt Başvuruları
-    </div>
-    <div class="table-responsive bg-white">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Ders Kodu</th>
-                    <th>Ders Adı</th>
-                    <th>Dönem</th>
-                    <th>Öğretim Üyesi</th>
-                    <th>Başvuru Tarihi</th>
-                    <th>Durum</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for enr in enrollments %}
-                    <tr>
-                        <td class="fw-bold text-ums">{{ enr.offering.course.code }}</td>
-                        <td>{{ enr.offering.course.title }}</td>
-                        <td>{{ enr.offering.term.name }}</td>
-                        <td>{{ enr.offering.instructor }}</td>
-                        <td>{{ enr.created_at|date:"d.m.Y H:i" }}</td>
-                        <td>
-                            {% if enr.status == 'APPROVED' %}
-                                <span class="badge bg-success">Onaylandı (APPROVED)</span>
-                            {% elif enr.status == 'PENDING' %}
-                                <span class="badge bg-warning text-dark">Beklemede (PENDING)</span>
-                            {% else %}
-                                <span class="badge bg-danger">Reddedildi (REJECTED)</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="6" class="text-center text-muted py-4">Henüz bir ders kaydı başvurunuz bulunmuyor.</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<!-- Dönem Seçici ve Dönem Özeti -->
+{% if available_terms %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body bg-white py-3">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <form method="get" class="d-flex align-items-center gap-2 m-0">
+                    <label for="termSelect" class="form-label fw-semibold text-ums mb-0 text-nowrap">Dönem:</label>
+                    <select id="termSelect" name="term" class="form-select form-select-sm" onchange="this.form.submit()">
+                        {% for t in available_terms %}
+                            <option value="{{ t.id }}" {% if selected_term and t.id == selected_term.id %}selected{% endif %}>
+                                {{ t.name }}{% if t.is_active %} (Aktif Dönem){% else %} (Geçmiş Dönem){% endif %}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+            <div class="col-md-7 d-flex flex-wrap justify-content-md-end align-items-center gap-2">
+                {% if selected_term %}
+                    {% if selected_term.is_active %}
+                        <span class="badge bg-success">Aktif Dönem</span>
+                    {% else %}
+                        <span class="badge bg-secondary">Geçmiş Dönem</span>
+                    {% endif %}
+                    <span class="badge badge-ums">{{ approved_cards|length }} Onaylı Ders · {{ ects_policy.approved_ects }} AKTS</span>
+                    {% if selected_term_gpa is not None %}
+                        <span class="badge bg-light text-dark border">DNO: <strong>{{ selected_term_gpa|floatformat:2 }}</strong></span>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </div>
     </div>
 </div>
+{% endif %}
+
+<!-- Seçili Dönem Onaylı Dersler (Dikdörtgen Kutular) -->
+{% if approved_cards %}
+    <div class="row row-cols-1 row-cols-lg-2 g-4 mb-4">
+        {% for card in approved_cards %}
+            {% with c=card.course off=card.offering g=card.grade %}
+            <div class="col">
+                <div class="card shadow-sm border-0 h-100 overflow-hidden">
+                    <div class="card-header {% if selected_term.is_active %}card-header-ums{% else %}bg-light text-ums border-bottom{% endif %} py-2 px-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-bold">{{ c.code }}</span>
+                            <span class="ms-2">{{ c.title }}</span>
+                        </div>
+                        <span class="badge {% if selected_term.is_active %}bg-light text-dark{% else %}bg-white text-dark border{% endif %} text-nowrap">
+                            {{ c.ects }} AKTS · {{ c.credits }} Kredi
+                        </span>
+                    </div>
+                    <div class="card-body bg-white d-flex flex-column">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted mb-3">
+                            <span>{{ off.instructor }}</span>
+                            <span>
+                                {% if c.course_type == 'REQUIRED' %}Zorunlu{% else %}Seçmeli{% endif %}
+                                · Vize %{{ off.midterm_weight }} / Final %{{ off.final_weight }}
+                            </span>
+                        </div>
+
+                        <!-- Vize / Final / Ara Toplam / Harf Notu Kutuları -->
+                        <div class="row g-2 text-center mb-3">
+                            <div class="col-3">
+                                <div class="border rounded py-2 px-1 bg-light h-100">
+                                    <div class="text-muted" style="font-size: 0.72rem;">Vize (%{{ off.midterm_weight }})</div>
+                                    <div class="fw-bold fs-5 text-ums mt-1">
+                                        {% if g and g.midterm_absent %}
+                                            <span class="text-danger">G</span>
+                                        {% elif g and g.midterm_score is not None %}
+                                            {{ g.midterm_score }}
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="border rounded py-2 px-1 bg-light h-100">
+                                    <div class="text-muted" style="font-size: 0.72rem;">Final (%{{ off.final_weight }})</div>
+                                    <div class="fw-bold fs-5 text-ums mt-1">
+                                        {% if g and g.final_absent %}
+                                            <span class="text-danger">G</span>
+                                        {% elif g and g.final_score is not None %}
+                                            {{ g.final_score }}
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="border rounded py-2 px-1 bg-light h-100">
+                                    <div class="text-muted" style="font-size: 0.72rem;">Ara Toplam</div>
+                                    <div class="fw-bold fs-5 text-ums mt-1">
+                                        {% if g and g.subtotal_score is not None %}
+                                            {{ g.subtotal_score }}
+                                        {% else %}
+                                            <span class="text-muted">—</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if g and g.has_midterm_entry and not g.has_final_entry %}
+                                        <div class="text-muted" style="font-size: 0.62rem;">/ {{ off.midterm_weight }} puan</div>
+                                    {% elif g and g.letter %}
+                                        <div class="text-muted" style="font-size: 0.62rem;">/ 100 puan</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-3">
+                                <div class="border rounded py-2 px-1 bg-light h-100">
+                                    <div class="text-muted" style="font-size: 0.72rem;">Harf Notu</div>
+                                    <div class="mt-1">
+                                        {% if g and g.letter %}
+                                            <span class="badge {% if g.is_passed %}bg-success{% else %}bg-danger{% endif %} fs-6">
+                                                {{ g.letter }}
+                                            </span>
+                                            <div class="mt-1" style="font-size: 0.65rem;">
+                                                {% if g.is_passed %}
+                                                    <span class="text-success fw-semibold">Geçti</span>
+                                                {% elif g.failed_by_final_threshold %}
+                                                    <span class="text-danger fw-semibold">{% if g.final_absent %}Finale Girmedi{% else %}Baraj Altı{% endif %}</span>
+                                                {% else %}
+                                                    <span class="text-danger fw-semibold">Kaldı</span>
+                                                {% endif %}
+                                            </div>
+                                        {% else %}
+                                            <span class="text-muted fw-bold fs-5">—</span>
+                                            <div class="text-muted" style="font-size: 0.62rem;">Bekleniyor</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-auto pt-2 border-top">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    {% if card.total_sessions %}
+                                        <span class="badge bg-success">Geldi: {{ card.present_count }}</span>
+                                        <span class="badge bg-danger">Gelmedi: {{ card.absent_count }}</span>
+                                        {% if card.excused_count %}
+                                            <span class="badge bg-info text-dark">İzinli: {{ card.excused_count }}</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="text-muted">Henüz yoklama oturumu açılmadı</span>
+                                    {% endif %}
+                                </div>
+                                {% if card.total_sessions %}
+                                    {% if card.is_failed_by_absence %}
+                                        <span class="badge bg-danger">Devamsızlık: %{{ card.absence_rate }} (≥%{{ absence_fail_percent }} Kaldı)</span>
+                                    {% elif card.absence_rate >= 20 %}
+                                        <span class="badge bg-warning text-dark">Devamsızlık: %{{ card.absence_rate }} (Uyarı)</span>
+                                    {% else %}
+                                        <span class="badge bg-light text-dark border">Devamsızlık: %{{ card.absence_rate }}</span>
+                                    {% endif %}
+                                {% endif %}
+                            </div>
+                            {% if card.session_details %}
+                                <details class="mt-2">
+                                    <summary class="small text-ums fw-semibold" style="cursor: pointer;">
+                                        Haftalık Yoklama Detayı ({{ card.total_sessions }} oturum)
+                                    </summary>
+                                    <div class="d-flex flex-wrap gap-1 mt-2">
+                                        {% for item in card.session_details %}
+                                            <span class="border rounded px-2 py-1 bg-light" style="font-size: 0.76rem;">
+                                                H{{ item.session.sequence }} ({{ item.session.session_date|date:"d.m" }}):
+                                                {% if item.record %}
+                                                    <strong class="{% if item.record.status == 'PRESENT' %}text-success{% elif item.record.status == 'ABSENT' %}text-danger{% else %}text-info{% endif %}">
+                                                        {{ item.record.get_status_display }}
+                                                    </strong>
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+                                </details>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endwith %}
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body text-center py-4 bg-white">
+            <p class="text-muted mb-2">
+                {% if selected_term %}
+                    <strong>{{ selected_term.name }}</strong> döneminde onaylanmış dersiniz bulunmamaktadır.
+                {% else %}
+                    Henüz tanımlı akademik dönem bulunmamaktadır.
+                {% endif %}
+            </p>
+            {% if selected_term and selected_term.is_active %}
+                <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimine Git</a>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
+
+<!-- Seçili Dönem Onay Bekleyen Başvurular -->
+{% if pending_enrollments %}
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-light fw-semibold text-ums d-flex justify-content-between align-items-center">
+            <span>Onay Bekleyen Başvurularım ({{ pending_enrollments|length }})</span>
+            <span class="badge bg-warning text-dark">{{ ects_policy.pending_ects }} AKTS beklemede</span>
+        </div>
+        <div class="card-body bg-white">
+            <div class="row row-cols-1 row-cols-md-2 g-3">
+                {% for enr in pending_enrollments %}
+                    <div class="col">
+                        <div class="border rounded p-3 d-flex justify-content-between align-items-center bg-light">
+                            <div>
+                                <strong class="text-ums">{{ enr.offering.course.code }}</strong> - {{ enr.offering.course.title }}
+                                <div class="small text-muted">
+                                    {{ enr.offering.course.ects }} AKTS · {{ enr.offering.instructor }}
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-warning text-dark">Beklemede</span>
+                                {% if ects_policy.can_modify %}
+                                    <form method="post" class="m-0">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="drop">
+                                        <input type="hidden" name="enrollment_id" value="{{ enr.id }}">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Çıkar</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+{% if rejected_enrollments %}
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-light fw-semibold text-danger">
+            Reddedilen Başvurularım ({{ rejected_enrollments|length }})
+        </div>
+        <div class="card-body bg-white py-2">
+            {% for enr in rejected_enrollments %}
+                <div class="d-flex justify-content-between align-items-center py-2 {% if not forloop.last %}border-bottom{% endif %}">
+                    <span class="small"><strong class="text-ums">{{ enr.offering.course.code }}</strong> - {{ enr.offering.course.title }}</span>
+                    <span class="badge bg-danger">Reddedildi</span>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
 {% endblock %}

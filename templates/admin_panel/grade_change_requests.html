@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+
+{% block title %}Not Değişiklik İzni Talepleri - UMS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div>
+        <h4 class="text-ums fw-bold mb-1">Not Değişiklik İzni Talepleri</h4>
+        <p class="text-muted mb-0">
+            Onaylanıp kilitlenmiş vize veya final notları için akademisyenlerin gönderdiği değişiklik izin taleplerini değerlendirin.
+        </p>
+    </div>
+    <a href="{% url 'admin_enrollment_approvals' %}" class="btn btn-outline-secondary btn-sm">Kayıt Onaylarına Dön</a>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header card-header-ums fw-semibold">
+        Bekleyen İzin Talepleri ({{ pending_requests|length }})
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Öğrenci</th>
+                    <th>Ders / Sınav</th>
+                    <th>Talep Eden Akademisyen</th>
+                    <th>Mevcut → Önerilen</th>
+                    <th>Gerekçe</th>
+                    <th style="min-width: 280px;">Değerlendirme / İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in pending_requests %}
+                    <tr>
+                        <td>
+                            <strong>{{ req.grade.enrollment.student.student_number }}</strong><br>
+                            <small class="text-muted">{{ req.grade.enrollment.student.user.get_full_name|default:req.grade.enrollment.student.user.username }}</small>
+                        </td>
+                        <td>
+                            <span class="fw-bold text-ums">{{ req.grade.enrollment.offering.course.code }}</span>
+                            <span class="badge {% if req.exam_type == 'MIDTERM' %}bg-primary{% else %}badge-ums{% endif %} ms-1">
+                                {{ req.get_exam_type_display }}
+                            </span><br>
+                            <small class="text-muted">{{ req.grade.enrollment.offering.term.name }}</small>
+                        </td>
+                        <td>
+                            {{ req.requested_by }}<br>
+                            <small class="text-muted">{{ req.created_at|date:"d.m.Y H:i" }}</small>
+                        </td>
+                        <td class="text-nowrap">
+                            <span class="badge bg-secondary">{{ req.current_score|default:"-" }}</span>
+                            <span class="mx-1">→</span>
+                            <span class="badge bg-success">{{ req.requested_score }}</span>
+                        </td>
+                        <td class="small">{{ req.reason }}</td>
+                        <td>
+                            <form method="post" class="d-flex flex-column gap-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="request_id" value="{{ req.id }}">
+                                <input type="text"
+                                       name="admin_note"
+                                       class="form-control form-control-sm"
+                                       placeholder="Yönetici notu (opsiyonel)">
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="submit" name="action" value="unlock" class="btn btn-ums btn-sm"
+                                            title="Sınav notunun kilidini açar; akademisyen notu kendisi güncelleyip tekrar kilitler.">
+                                        İzin Ver (Kilidi Aç)
+                                    </button>
+                                    <button type="submit" name="action" value="apply" class="btn btn-success btn-sm"
+                                            title="Önerilen notu doğrudan uygular ve kilitli tutar.">
+                                        Onayla &amp; Uygula
+                                    </button>
+                                    <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">
+                                        Reddet
+                                    </button>
+                                </div>
+                            </form>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            Bekleyen not değişiklik izni talebi bulunmamaktadır.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-light fw-semibold text-ums">
+        Son Değerlendirilen Talepler
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Öğrenci</th>
+                    <th>Ders / Sınav</th>
+                    <th>Değişiklik</th>
+                    <th>Gerekçe</th>
+                    <th>Durum</th>
+                    <th>Yönetici Notu</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in recent_requests %}
+                    <tr>
+                        <td>{{ req.grade.enrollment.student.student_number }}</td>
+                        <td>{{ req.grade.enrollment.offering.course.code }} ({{ req.get_exam_type_display }})</td>
+                        <td>{{ req.current_score|default:"-" }} → {{ req.requested_score }}</td>
+                        <td class="small">{{ req.reason }}</td>
+                        <td>
+                            {% if req.status == 'APPROVED' %}
+                                <span class="badge bg-success">İzin Verildi</span>
+                            {% else %}
+                                <span class="badge bg-danger">Reddedildi</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ req.admin_note|default:"-" }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-3">Henüz sonuçlanmış talep yok.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -5,13 +5,20 @@ from .models import AcademicTerm, Course, CourseOffering, CoursePrerequisite, De
 
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
-    list_display = ('code', 'name')
-    search_fields = ('code', 'name')
+    list_display = ('code', 'numeric_code', 'name')
+    search_fields = ('code', 'numeric_code', 'name')
 
 
 @admin.register(AcademicTerm)
 class AcademicTermAdmin(admin.ModelAdmin):
-    list_display = ('name', 'start_date', 'end_date', 'is_active')
+    list_display = (
+        'name',
+        'registration_start',
+        'registration_end',
+        'approval_start',
+        'approval_end',
+        'is_active',
+    )
     list_filter = ('is_active',)
     actions = ['make_active_term']
 
@@ -45,8 +52,8 @@ class AcademicTermAdmin(admin.ModelAdmin):
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ('code', 'title', 'department', 'credits', 'ects')
-    list_filter = ('department',)
+    list_display = ('code', 'title', 'department', 'course_type', 'credits', 'ects')
+    list_filter = ('department', 'course_type')
     search_fields = ('code', 'title')
 
 
@@ -58,6 +65,16 @@ class CoursePrerequisiteAdmin(admin.ModelAdmin):
 
 @admin.register(CourseOffering)
 class CourseOfferingAdmin(admin.ModelAdmin):
-    list_display = ('course', 'term', 'instructor', 'quota', 'approved_count', 'remaining_quota')
+    list_display = (
+        'course',
+        'term',
+        'instructor',
+        'midterm_weight',
+        'final_weight',
+        'quota',
+        'occupied_count',
+        'approved_count',
+        'remaining_quota',
+    )
     list_filter = ('term', 'course__department')
     search_fields = ('course__code', 'course__title', 'instructor__user__username')

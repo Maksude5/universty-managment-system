@@ -3,27 +3,92 @@
 {% block title %}Kayıt Onay Paneli - UMS{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h4 class="text-ums fw-bold mb-1">Yönetici Ders Kayıt Onay Ekranı</h4>
-        <p class="text-muted mb-0">Bekleyen (PENDING) ders kayıt başvurularını kontenjan kilidiyle onaylayın veya reddedin.</p>
+        <h4 class="text-ums fw-bold mb-1">
+            Ders Kayıt Onayları
+            {% if scoped_department %}
+                <span class="badge badge-ums fs-6 ms-1">
+                    {{ scoped_department.code }}{% if scoped_department.numeric_code %} · {{ scoped_department.numeric_code }}{% endif %} — {{ scoped_department.name }}
+                </span>
+            {% elif selected_department %}
+                <span class="badge bg-light text-dark border fs-6 ms-1">
+                    {{ selected_department.code }}{% if selected_department.numeric_code %} · {{ selected_department.numeric_code }}{% endif %} — {{ selected_department.name }}
+                </span>
+            {% endif %}
+        </h4>
+        <p class="text-muted mb-0">
+            Derslerini incelemek ve onaylamak için öğrenci adına tıklayın.
+        </p>
+    </div>
+    <a href="{% url 'admin_grade_change_requests' %}" class="btn btn-outline-success btn-sm">
+        Not Değişiklik Talepleri
+        {% if pending_grade_requests_count %}
+            <span class="badge bg-danger ms-1">{{ pending_grade_requests_count }}</span>
+        {% endif %}
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Aktif Dönem</div>
+                <div class="fs-5 fw-bold text-ums">{{ active_term.name|default:"Seçilmedi" }}</div>
+                <div class="small text-muted mt-1">{{ offering_count }} ders · {{ remaining_seats }} boş yer · {{ full_offering_count }} dolu</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'admin_enrollment_approvals' %}?filter=pending" class="card shadow-sm border-0 h-100 text-decoration-none">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Bekleyen Başvurular</div>
+                <div class="fs-2 fw-bold text-ums">{{ total_pending_enrollments }}</div>
+                <div class="small text-muted">{{ total_pending_students }} öğrenci onay bekliyor</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Onaylı Kayıtlar</div>
+                <div class="fs-2 fw-bold text-ums">{{ approved_enrollments_count }}</div>
+                <div class="small text-muted">Aktif dönem</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'admin_grade_change_requests' %}" class="card shadow-sm border-0 h-100 text-decoration-none">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Not Değişiklik Talepleri</div>
+                <div class="fs-2 fw-bold {% if pending_grade_requests_count %}text-danger{% else %}text-ums{% endif %}">
+                    {{ pending_grade_requests_count }}
+                </div>
+                <div class="small text-muted">Kilitli vize / final talepleri</div>
+            </div>
+        </a>
     </div>
 </div>
 
 <div class="card shadow-sm border-0 mb-4">
-    <div class="card-header bg-light fw-semibold text-ums d-flex justify-content-between align-items-center">
-        <span>Aktif Akademik Dönem Yönetimi</span>
+    <div class="card-header bg-light fw-semibold text-ums d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>Aktif Akademik Dönem &amp; Kayıt Takvimi</span>
         {% if active_term %}
-            <span class="badge bg-success">Aktif: {{ active_term.name }}</span>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success">Aktif: {{ active_term.name }}</span>
+                <span class="badge {% if active_term.registration_phase == 'REGISTRATION' %}badge-ums{% elif active_term.registration_phase == 'APPROVAL' %}bg-primary{% else %}bg-secondary{% endif %}">
+                    {{ active_term.registration_phase_display }}
+                </span>
+            </div>
         {% else %}
             <span class="badge bg-secondary">Aktif Dönem Yok</span>
         {% endif %}
     </div>
     <div class="card-body bg-white">
-        <form method="post" class="row g-2 align-items-center">
+        <form method="post" class="row g-2 align-items-center mb-3 pb-3 border-bottom">
             {% csrf_token %}
             <input type="hidden" name="action" value="set_active_term">
-            <div class="col-md-6">
+            <div class="col-md-5">
                 <select name="term_id" class="form-select form-select-sm" required>
                     {% for t in terms %}
                         <option value="{{ t.id }}" {% if t.is_active %}selected{% endif %}>
@@ -35,16 +100,83 @@
             <div class="col-auto">
                 <button type="submit" class="btn btn-ums btn-sm">Aktif Dönem Yap</button>
             </div>
-            <div class="col-12">
-                <small class="text-muted">Aktif dönem seçildiğinde kalan tüm dönemler otomatik olarak pasif duruma alınır.</small>
-            </div>
+            {% if active_term %}
+                <div class="col-md text-md-end d-flex flex-wrap justify-content-md-end gap-2">
+                    <button type="submit" name="action" value="quick_open_registration" class="btn btn-outline-success btn-sm">
+                        Ders Seçimini Aç
+                    </button>
+                    <button type="submit" name="action" value="quick_open_approval" class="btn btn-primary btn-sm">
+                        Seçimi Bitir &amp; Onay Dönemini Aç
+                    </button>
+                </div>
+            {% endif %}
         </form>
+
+        {% if active_term %}
+            <form method="post" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_schedule">
+                <div class="col-sm-6 col-lg-3">
+                    <label class="form-label small fw-semibold mb-1">Ders Seçim Başlangıcı</label>
+                    <input type="datetime-local" name="registration_start" class="form-control form-control-sm"
+                           value="{% if active_term.registration_start %}{{ active_term.registration_start|date:'Y-m-d\\TH:i' }}{% endif %}">
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <label class="form-label small fw-semibold mb-1">Ders Seçim Bitişi</label>
+                    <input type="datetime-local" name="registration_end" class="form-control form-control-sm"
+                           value="{% if active_term.registration_end %}{{ active_term.registration_end|date:'Y-m-d\\TH:i' }}{% endif %}">
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <label class="form-label small fw-semibold mb-1">Yönetici Onay Başlangıcı</label>
+                    <input type="datetime-local" name="approval_start" class="form-control form-control-sm"
+                           value="{% if active_term.approval_start %}{{ active_term.approval_start|date:'Y-m-d\\TH:i' }}{% endif %}">
+                </div>
+                <div class="col-sm-6 col-lg-2">
+                    <label class="form-label small fw-semibold mb-1">Yönetici Onay Bitişi</label>
+                    <input type="datetime-local" name="approval_end" class="form-control form-control-sm"
+                           value="{% if active_term.approval_end %}{{ active_term.approval_end|date:'Y-m-d\\TH:i' }}{% endif %}">
+                </div>
+                <div class="col-lg-1 text-lg-end">
+                    <button type="submit" class="btn btn-ums btn-sm w-100">Kaydet</button>
+                </div>
+            </form>
+        {% endif %}
     </div>
 </div>
 
-<div class="card shadow-sm border-0 mb-4">
-    <div class="card-header card-header-ums fw-semibold">
-        Bekleyen Başvurular ({{ pending_enrollments|length }})
+<div class="card shadow-sm border-0">
+    <div class="card-header card-header-ums d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">
+            Öğrenciler ({{ student_summaries|length }})
+            {% if total_pending_enrollments %}
+                <span class="badge bg-warning text-dark ms-2">{{ total_pending_students }} öğrenci · {{ total_pending_enrollments }} bekleyen ders</span>
+            {% endif %}
+        </span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if not scoped_department and departments|length > 1 %}
+                <form method="get" class="m-0">
+                    {% if view_filter == 'pending' %}<input type="hidden" name="filter" value="pending">{% endif %}
+                    <select name="dept" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Tüm Bölümler</option>
+                        {% for d in departments %}
+                            <option value="{{ d.id }}" {% if selected_department and d.id == selected_department.id %}selected{% endif %}>
+                                {{ d.code }}{% if d.numeric_code %} ({{ d.numeric_code }}){% endif %} - {{ d.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </form>
+            {% endif %}
+            <div class="btn-group btn-group-sm" role="group">
+                <a href="{% url 'admin_enrollment_approvals' %}?filter=all{% if selected_department and not scoped_department %}&dept={{ selected_department.id }}{% endif %}"
+                   class="btn {% if view_filter != 'pending' %}btn-light text-dark fw-semibold{% else %}btn-outline-light{% endif %}">
+                    Tüm Öğrenciler
+                </a>
+                <a href="{% url 'admin_enrollment_approvals' %}?filter=pending{% if selected_department and not scoped_department %}&dept={{ selected_department.id }}{% endif %}"
+                   class="btn {% if view_filter == 'pending' %}btn-light text-dark fw-semibold{% else %}btn-outline-light{% endif %}">
+                    Onay Bekleyenler ({{ total_pending_students }})
+                </a>
+            </div>
+        </div>
     </div>
     <div class="table-responsive bg-white">
         <table class="table table-hover align-middle mb-0">
@@ -52,85 +184,86 @@
                 <tr>
                     <th>Öğrenci</th>
                     <th>Bölüm</th>
-                    <th>Ders</th>
-                    <th>Dönem</th>
-                    <th>Doluluk (Onaylı / Kontenjan)</th>
-                    <th>Başvuru Tarihi</th>
-                    <th>İşlem</th>
+                    <th>Seçilen / Maks AKTS</th>
+                    <th>Ders Durumu</th>
+                    <th>Dönem Kayıt Durumu</th>
+                    <th class="text-end">İşlem</th>
                 </tr>
             </thead>
             <tbody>
-                {% for enr in pending_enrollments %}
-                    <tr>
-                        <td>
-                            <strong>{{ enr.student.student_number }}</strong><br>
-                            <small class="text-muted">{{ enr.student.user.get_full_name|default:enr.student.user.username }}</small>
-                        </td>
-                        <td>{{ enr.student.department.code }}</td>
-                        <td>
-                            <span class="fw-bold text-ums">{{ enr.offering.course.code }}</span><br>
-                            <small>{{ enr.offering.course.title }}</small>
-                        </td>
-                        <td>{{ enr.offering.term.name }}</td>
-                        <td>
-                            <span class="fw-semibold">{{ enr.offering.approved_count }} / {{ enr.offering.quota }}</span>
-                            {% if enr.offering.remaining_quota == 0 %}
-                                <span class="badge bg-danger ms-1">Dolu</span>
-                            {% else %}
-                                <span class="badge bg-success ms-1">Kalan: {{ enr.offering.remaining_quota }}</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ enr.created_at|date:"d.m.Y H:i" }}</td>
-                        <td>
-                            <form method="post" class="d-inline">
-                                {% csrf_token %}
-                                <input type="hidden" name="enrollment_id" value="{{ enr.id }}">
-                                <button type="submit" name="action" value="approve" class="btn btn-success btn-sm me-1">Onayla</button>
-                                <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm">Reddet</button>
-                            </form>
-                        </td>
-                    </tr>
+                {% for item in student_summaries %}
+                    {% with stu=item.student pol=item.ects_policy %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'admin_student_enrollments' stu.id %}" class="fw-bold text-ums text-decoration-none">
+                                    {{ stu.user.get_full_name|default:stu.user.username }}
+                                </a>
+                                <div class="small text-muted">{{ stu.student_number }}</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-light text-dark border">{{ stu.department.code }}</span>
+                            </td>
+                            <td>
+                                <a href="{% url 'admin_student_enrollments' stu.id %}"
+                                   class="btn btn-sm {% if pol.meets_min_ects %}btn-outline-success{% else %}btn-outline-secondary{% endif %} fw-semibold"
+                                   title="Seçilen dersleri görmek için tıklayın">
+                                    {{ pol.selected_ects }} / {{ pol.max_ects }} AKTS
+                                </a>
+                                <div class="small text-muted mt-1">
+                                    GANO: {% if pol.gpa is not None %}{{ pol.gpa|floatformat:2 }}{% else %}Yok{% endif %}
+                                    {% if pol.is_high_gpa %}
+                                        <span class="badge bg-success ms-1" style="font-size: 0.65rem;">45 Limit</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                {% if item.pending_count %}
+                                    <span class="badge bg-warning text-dark me-1">{{ item.pending_count }} Bekleyen</span>
+                                {% endif %}
+                                {% if item.approved_count %}
+                                    <span class="badge bg-success me-1">{{ item.approved_count }} Onaylı</span>
+                                {% endif %}
+                                {% if item.rejected_count %}
+                                    <span class="badge bg-danger me-1">{{ item.rejected_count }} Reddedilen</span>
+                                {% endif %}
+                                {% if not item.total_count %}
+                                    <span class="text-muted small">Henüz ders seçimi yok</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if pol.is_reopened %}
+                                    <span class="badge bg-danger">Tekrar Kayda Çağrıldı</span>
+                                    {% if pol.registration.reopen_until %}
+                                        <div class="small text-muted">{{ pol.registration.reopen_until|date:"d.m H:i" }} kadar</div>
+                                    {% endif %}
+                                {% elif pol.is_approved %}
+                                    <span class="badge bg-success">Dönem Kaydı Onaylandı ✓</span>
+                                {% elif pol.is_finalized %}
+                                    <span class="badge bg-primary">Kesinleştirildi (≥30 AKTS)</span>
+                                {% elif pol.meets_min_ects %}
+                                    <span class="badge bg-info text-dark">30+ AKTS Sağlandı</span>
+                                {% elif item.total_count %}
+                                    <span class="badge bg-warning text-dark">Eksik ({{ pol.missing_for_min }} AKTS kaldı)</span>
+                                {% else %}
+                                    <span class="text-muted small">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="{% url 'admin_student_enrollments' stu.id %}" class="btn {% if item.pending_count %}btn-ums{% else %}btn-outline-success{% endif %} btn-sm">
+                                    Derslerini İncele →
+                                </a>
+                            </td>
+                        </tr>
+                    {% endwith %}
                 {% empty %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">Bekleyen ders kayıt başvurusu bulunmamaktadır.</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div class="card shadow-sm border-0">
-    <div class="card-header bg-light fw-semibold text-ums">
-        Son İşlenen Başvurular
-    </div>
-    <div class="table-responsive bg-white">
-        <table class="table table-sm align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Öğrenci</th>
-                    <th>Ders</th>
-                    <th>Dönem</th>
-                    <th>Durum</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for enr in recent_enrollments %}
-                    <tr>
-                        <td>{{ enr.student.student_number }} - {{ enr.student.user.get_full_name|default:enr.student.user.username }}</td>
-                        <td>{{ enr.offering.course.code }} - {{ enr.offering.course.title }}</td>
-                        <td>{{ enr.offering.term.name }}</td>
-                        <td>
-                            {% if enr.status == 'APPROVED' %}
-                                <span class="badge bg-success">Onaylandı</span>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            {% if view_filter == 'pending' %}
+                                Onay bekleyen ders başvurusu olan öğrenci bulunmamaktadır.
                             {% else %}
-                                <span class="badge bg-danger">Reddedildi</span>
+                                Sistemde kayıtlı öğrenci bulunmamaktadır.
                             {% endif %}
                         </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="4" class="text-center text-muted py-3">Henüz sonuçlanmış başvuru yok.</td>
                     </tr>
                 {% endfor %}
             </tbody>
