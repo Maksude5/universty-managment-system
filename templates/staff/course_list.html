@@ -34,12 +34,18 @@
                             {{ off.term.name }}
                             {% if off.term.is_active %}
                                 <span class="badge bg-success ms-1">Aktif</span>
+                            {% else %}
+                                <span class="badge bg-secondary ms-1">Pasif</span>
                             {% endif %}
                         </td>
                         <td>{{ off.approved_count }} / {{ off.quota }}</td>
                         <td>
-                            <a href="{% url 'staff_grade_entry' off.id %}" class="btn btn-ums btn-sm me-1">Not Girişi</a>
-                            <a href="{% url 'staff_attendance_entry' off.id %}" class="btn btn-outline-success btn-sm">Yoklama</a>
+                            {% if off.term.is_active %}
+                                <a href="{% url 'staff_grade_entry' off.id %}" class="btn btn-ums btn-sm me-1">Not Girişi</a>
+                                <a href="{% url 'staff_attendance_entry' off.id %}" class="btn btn-outline-success btn-sm">Yoklama</a>
+                            {% else %}
+                                <span class="text-muted">Düzenleme kapalı</span>
+                            {% endif %}
                         </td>
                     </tr>
                 {% empty %}
