@@ -48,20 +48,33 @@ def student_course_select_view(request):
         enr.offering_id: enr
         for enr in Enrollment.objects.filter(student=student_profile)
     }
+    passed_course_ids = set(
+        Enrollment.objects.filter(
+            student=student_profile,
+            grade__is_passed=True,
+        ).values_list('offering__course_id', flat=True)
+    )
 
     offering_rows = []
     for off in offerings:
+        prerequisites = [
+            rule.prerequisite_course
+            for rule in off.course.prerequisite_rules.all()
+        ]
+
+        missing_prerequisites = [
+            course for course in prerequisites
+            if course.id not in passed_course_ids
+        ]
+
         offering_rows.append(
             {
                 'offering': off,
-                'prerequisites': [
-                    rule.prerequisite_course
-                    for rule in off.course.prerequisite_rules.all()
-                ],
+                'prerequisites': prerequisites,
+                'missing_prerequisites': missing_prerequisites,
                 'enrollment': student_enrollments.get(off.id),
             }
         )
-
     return render(
         request,
         'student/course_select.html',

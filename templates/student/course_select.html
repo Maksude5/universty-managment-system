@@ -43,7 +43,15 @@
                         <td>
                             {% if row.prerequisites %}
                                 {% for pre in row.prerequisites %}
-                                    <span class="badge bg-secondary">{{ pre.code }}</span>
+                                    {% if pre in row.missing_prerequisites %}
+                                        <span class="badge bg-danger">
+                                            {{ pre.code }} - Sağlanmadı
+                                        </span>
+                                    {% else %}
+                                        <span class="badge bg-success">
+                                            {{ pre.code }} - Sağlandı
+                                        </span>
+                                    {% endif %}
                                 {% endfor %}
                             {% else %}
                                 <span class="text-muted small">Yok</span>
@@ -60,6 +68,14 @@
                                 <span class="badge bg-success">Onaylandı</span>
                             {% elif row.enrollment and row.enrollment.status == 'PENDING' %}
                                 <span class="badge bg-warning text-dark">Beklemede</span>
+                            {% elif row.missing_prerequisites %}
+                                <button class="btn btn-outline-danger btn-sm" disabled>
+                                    Ön Koşul Sağlanmadı
+                                </button>
+                            {% elif row.offering.remaining_quota == 0 %}
+                                <button class="btn btn-outline-secondary btn-sm" disabled>
+                                    Kontenjan Dolu
+                                </button>
                             {% else %}
                                 <form method="post" class="d-inline">
                                     {% csrf_token %}

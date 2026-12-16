@@ -56,6 +56,37 @@ class PrerequisiteAndGradeTests(TestCase):
         self.off_201 = CourseOffering.objects.create(
             course=self.cen201, term=self.active_term, instructor=self.staff, quota=30
         )
+    def test_course_selection_buttons(self):
+        self.client.force_login(self.s1.user)
+        url = '/student/courses/'
+
+        response = self.client.get(url)
+        self.assertContains(response, 'CEN101 - Sağlanmadı')
+        self.assertContains(response, 'Ön Koşul Sağlanmadı')
+        self.assertContains(response, 'disabled')
+        self.assertNotContains(response, 'name="offering_id"')
+
+        past = Enrollment.objects.create(
+            student=self.s1, offering=self.past_off_101,
+            status=Enrollment.Status.APPROVED,
+        )
+        Grade.objects.create(enrollment=past, score=85)
+
+        response = self.client.get(url)
+        self.assertContains(response, 'CEN101 - Sağlandı')
+        self.assertContains(response, 'name="offering_id"')
+
+        self.off_201.quota = 1
+        self.off_201.save()
+        Enrollment.objects.create(
+            student=self.s2, offering=self.off_201,
+            status=Enrollment.Status.APPROVED,
+        )
+
+        response = self.client.get(url)
+        self.assertContains(response, 'Kontenjan Dolu')
+        self.assertContains(response, 'disabled')
+        self.assertNotContains(response, 'name="offering_id"')
 
     def test_grade_letter_and_pass_calculation(self):
         enr = Enrollment.objects.create(
