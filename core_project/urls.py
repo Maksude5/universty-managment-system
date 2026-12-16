@@ -6,7 +6,12 @@ from django.urls import path
 
 from apps.accounts.views import login_view, logout_view
 from apps.attendance.views import staff_attendance_entry_view
-from apps.dashboard.views import home_redirect_view
+from apps.dashboard.views import (
+    admin_dashboard_view,
+    home_redirect_view,
+    staff_dashboard_view,
+    student_dashboard_view,
+)
 from apps.enrollment.views import (
     admin_enrollment_approvals_view,
     student_course_select_view,
@@ -23,6 +28,9 @@ urlpatterns = [
     path('', home_redirect_view, name='home'),
     path('login/', login_view, name='login'),
     path('logout/', logout_view, name='logout'),
+    path('dashboard/admin/', admin_dashboard_view, name='admin_dashboard'),
+    path('dashboard/staff/', staff_dashboard_view, name='staff_dashboard'),
+    path('dashboard/student/', student_dashboard_view, name='student_dashboard'),
     # Student routes
     path('student/courses/', student_course_select_view, name='student_course_select'),
     path('student/my-courses/', student_my_courses_view, name='student_my_courses'),

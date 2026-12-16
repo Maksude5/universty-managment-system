@@ -61,6 +61,10 @@
                     <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                         {% if user.is_student %}
                             <li class="nav-item">
+                                <a class="nav-link {% if request.resolver_match.url_name == 'student_dashboard' %}active fw-semibold{% endif %}"
+                                   href="{% url 'student_dashboard' %}">Genel Bakış</a>
+                            </li>
+                            <li class="nav-item">
                                 <a class="nav-link {% if request.resolver_match.url_name == 'student_course_select' %}active fw-semibold{% endif %}"
                                    href="{% url 'student_course_select' %}">Ders Seçimi</a>
                             </li>
@@ -75,11 +79,19 @@
                         {% endif %}
                         {% if user.is_academic %}
                             <li class="nav-item">
+                                <a class="nav-link {% if request.resolver_match.url_name == 'staff_dashboard' %}active fw-semibold{% endif %}"
+                                   href="{% url 'staff_dashboard' %}">Genel Bakış</a>
+                            </li>
+                            <li class="nav-item">
                                 <a class="nav-link {% if request.resolver_match.url_name == 'staff_course_list' %}active fw-semibold{% endif %}"
                                    href="{% url 'staff_course_list' %}">Verdiğim Dersler</a>
                             </li>
                         {% endif %}
                         {% if user.is_admin_role %}
+                            <li class="nav-item">
+                                <a class="nav-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active fw-semibold{% endif %}"
+                                   href="{% url 'admin_dashboard' %}">Genel Bakış</a>
+                            </li>
                             <li class="nav-item">
                                 <a class="nav-link {% if request.resolver_match.url_name == 'admin_enrollment_approvals' %}active fw-semibold{% endif %}"
                                    href="{% url 'admin_enrollment_approvals' %}">Kayıt Onayları</a>

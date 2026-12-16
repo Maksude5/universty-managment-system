@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+
+{% block title %}Yönetici Genel Bakış - UMS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h4 class="text-ums fw-bold mb-1">Yönetici Genel Bakış</h4>
+        {% if active_term %}
+            <p class="text-muted mb-0">Aktif dönem: {{ active_term.name }}</p>
+        {% else %}
+            <p class="text-muted mb-0">Henüz aktif bir akademik dönem seçilmedi.</p>
+        {% endif %}
+    </div>
+    <a href="{% url 'admin_enrollment_approvals' %}" class="btn btn-ums btn-sm">Kayıt Onayları</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-2">Aktif Dönem</div>
+                <div class="fs-5 fw-bold text-ums">{{ active_term.name|default:"Seçilmedi" }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'admin_enrollment_approvals' %}" class="card shadow-sm border-0 h-100 text-decoration-none">
+            <div class="card-body">
+                <div class="small text-muted mb-2">Bekleyen Başvurular</div>
+                <div class="fs-2 fw-bold text-ums">{{ pending_count }}</div>
+                <div class="small text-muted">Aktif dönem</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-2">Onaylı Kayıtlar</div>
+                <div class="fs-2 fw-bold text-ums">{{ approved_count }}</div>
+                <div class="small text-muted">Aktif dönem</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <div class="small text-muted mb-2">Açılan Ders / Boş Kontenjan</div>
+                <div class="fs-5 fw-bold text-ums">{{ offering_count }} ders</div>
+                <div class="small text-muted">{{ remaining_seats }} boş yer · {{ full_offering_count }} dolu ders</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-light border mb-0">
+    Başvuruları incelemek ve akademik kayıtları yönetmek için ilgili işlem sayfalarını kullanın.
+</div>
+{% endblock %}

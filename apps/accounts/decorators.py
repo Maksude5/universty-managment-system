@@ -3,6 +3,7 @@ from functools import wraps
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
+from django.urls import reverse
 
 
 def get_dashboard_url_for_user(user) -> str:
@@ -10,11 +11,11 @@ def get_dashboard_url_for_user(user) -> str:
     if not user.is_authenticated:
         return settings.LOGIN_URL
     if user.is_admin_role:
-        return '/admin-panel/approvals/'
+        return reverse('admin_dashboard')
     if user.is_academic:
-        return '/staff/courses/'
+        return reverse('staff_dashboard')
     if user.is_student:
-        return '/student/courses/'
+        return reverse('student_dashboard')
     return settings.LOGIN_URL
 
 

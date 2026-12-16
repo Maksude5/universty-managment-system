@@ -10,7 +10,10 @@
             {{ student_profile.student_number }} - {{ student_profile.user.get_full_name|default:student_profile.user.username }}
         </p>
     </div>
-    <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimine Dön</a>
+    <div class="d-flex gap-2">
+        <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimine Dön</a>
+        <a href="{% url 'student_grades_attendance' %}" class="btn btn-outline-success btn-sm">Not & Yoklama</a>
+    </div>
 </div>
 
 <div class="card shadow-sm border-0">

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+
+{% block title %}Öğrenci Genel Bakış - UMS{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h4 class="text-ums fw-bold mb-1">Öğrenci Genel Bakış</h4>
+        <p class="text-muted mb-0">
+            {{ student_profile.student_number }} - {{ student_profile.user.get_full_name|default:student_profile.user.username }}
+            {% if active_term %}| Aktif dönem: {{ active_term.name }}{% else %}| Aktif dönem yok{% endif %}
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seç</a>
+        <a href="{% url 'student_grades_attendance' %}" class="btn btn-outline-success btn-sm">Not &amp; Yoklama</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="card shadow-sm border-0 h-100"><div class="card-body">
+            <div class="small text-muted mb-2">Onaylı Ders</div>
+            <div class="fs-2 fw-bold text-ums">{{ approved_count }}</div>
+        </div></div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card shadow-sm border-0 h-100"><div class="card-body">
+            <div class="small text-muted mb-2">Bekleyen Başvuru</div>
+            <div class="fs-2 fw-bold text-ums">{{ pending_count }}</div>
+        </div></div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card shadow-sm border-0 h-100"><div class="card-body">
+            <div class="small text-muted mb-2">Reddedilen Başvuru</div>
+            <div class="fs-2 fw-bold text-ums">{{ rejected_count }}</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header card-header-ums d-flex justify-content-between align-items-center">
+        <span>Transkript Özeti (AKTS Ağırlıklı)</span>
+        <a href="{% url 'student_grades_attendance' %}" class="btn btn-outline-light btn-sm">Notlar ve Yoklama</a>
+    </div>
+    <div class="card-body bg-white border-bottom">
+        <div class="row g-3">
+            <div class="col-sm-6">
+                <div class="small text-muted">Genel Not Ortalaması</div>
+                <div class="fs-2 fw-bold text-ums">
+                    {% if transcript_has_grades %}{{ transcript_gpa|floatformat:2 }} / 4.00{% else %}—{% endif %}
+                </div>
+            </div>
+            <div class="col-sm-3">
+                <div class="small text-muted">Notlandırılmayı Bekleyen Dersler</div>
+                <div class="fs-4 fw-semibold text-ums">{{ grading_pending_count }}</div>
+            </div>
+            <div class="col-sm-3">
+                <div class="small text-muted">Notlandırılmış Ders</div>
+                <div class="fs-4 fw-semibold text-ums">{{ transcript_course_count }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="table-responsive bg-white">
+        {% for term_group in transcript_terms %}
+            <div class="border-bottom p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold text-ums mb-0">{{ term_group.term.name }}</h6>
+                    <span class="small text-muted">Dönem toplamı: {{ term_group.total_ects }} AKTS</span>
+                </div>
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light"><tr><th>Ders</th><th>Harf Notu</th><th>Kredi / AKTS</th></tr></thead>
+                    <tbody>
+                        {% for row in term_group.rows %}
+                            <tr>
+                                <td><strong class="text-ums">{{ row.enrollment.offering.course.code }}</strong> - {{ row.enrollment.offering.course.title }}</td>
+                                <td>
+                                    {% if row.grade %}
+                                        {{ row.grade.letter }}
+                                    {% else %}
+                                        <span class="text-muted">Notlandırılmayı bekliyor</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ row.enrollment.offering.course.credits }} / {{ row.enrollment.offering.course.ects }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% empty %}
+            <p class="text-center text-muted py-4 mb-0">Henüz transkriptinizde gösterilecek onaylı ders bulunmuyor.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header card-header-ums d-flex justify-content-between align-items-center">
+        <span>Aktif Dönem Son Başvurularım</span>
+        <a href="{% url 'student_my_courses' %}" class="btn btn-outline-light btn-sm">Tüm Başvurularım</a>
+    </div>
+    <div class="table-responsive bg-white">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Ders</th><th>Başvuru Tarihi</th><th>Durum</th></tr></thead>
+            <tbody>
+                {% for enrollment in enrollments %}
+                    <tr>
+                        <td><strong class="text-ums">{{ enrollment.offering.course.code }}</strong> - {{ enrollment.offering.course.title }}</td>
+                        <td>{{ enrollment.created_at|date:"d.m.Y H:i" }}</td>
+                        <td>
+                            {% if enrollment.status == 'APPROVED' %}
+                                <span class="badge bg-success">Onaylandı</span>
+                            {% elif enrollment.status == 'PENDING' %}
+                                <span class="badge bg-warning text-dark">Beklemede</span>
+                            {% else %}
+                                <span class="badge bg-danger">Reddedildi</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="3" class="text-center text-muted py-4">
+                        {% if active_term %}Aktif dönem için henüz başvurunuz yok.{% else %}Başvuruları görmek için önce bir aktif dönem açılmalıdır.{% endif %}
+                    </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

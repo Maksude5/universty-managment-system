@@ -57,11 +57,11 @@ Tüm kullanıcıların şifresi: **`Test1234!`**
 
 | Rol | Kullanıcı Adı | Ad Soyad / Bilgi | Panel Yönlendirmesi |
 | :--- | :--- | :--- | :--- |
-| Yönetici (`ADMIN`) | `admin1` | Sistem Yöneticisi (`is_superuser=True`) | `/admin-panel/approvals/` |
-| Akademisyen (`ACADEMIC`) | `hoca1` | Dr. Öğr. Üyesi Ahmet Yılmaz | `/staff/courses/` |
-| Öğrenci (`STUDENT`) | `ogr1` | Maksude Meydanoğulları (`2023555064`) — `CEN101` notu `85 (BA)` | `/student/courses/` |
-| Öğrenci (`STUDENT`) | `ogr2` | Alperen Özcan (`2023555066`) — Ön koşul yok (`CEN201` engelli) | `/student/courses/` |
-| Öğrenci (`STUDENT`) | `ogr3` | Doğan Murt (`2023555065`) | `/student/courses/` |
+| Yönetici (`ADMIN`) | `admin1` | Sistem Yöneticisi (`is_superuser=True`) | `/dashboard/admin/` |
+| Akademisyen (`ACADEMIC`) | `hoca1` | Dr. Öğr. Üyesi Ahmet Yılmaz | `/dashboard/staff/` |
+| Öğrenci (`STUDENT`) | `ogr1` | Maksude Meydanoğulları (`2023555064`) — `CEN101` notu `85 (BA)` | `/dashboard/student/` |
+| Öğrenci (`STUDENT`) | `ogr2` | Alperen Özcan (`2023555066`) — Ön koşul yok (`CEN201` engelli) | `/dashboard/student/` |
+| Öğrenci (`STUDENT`) | `ogr3` | Doğan Murt (`2023555065`) | `/dashboard/student/` |
 
 ### Örnek Dersler (`2026-2027 Güz`)
 - **CEN101 - Programlama I** (Kontenjan: 30)
