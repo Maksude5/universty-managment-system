@@ -13,6 +13,7 @@ from apps.academics.models import (
 )
 from apps.academics.time_service import get_current_time
 from apps.accounts.models import AcademicStaffProfile, StudentProfile, User
+from apps.dashboard.models import Announcement
 from apps.enrollment.models import Enrollment
 from apps.grades.models import Grade
 
@@ -262,6 +263,22 @@ class Command(BaseCommand):
             student=student_profiles['ogr1'],
             offering=active_offerings['CEN201'],
             defaults={'status': Enrollment.Status.APPROVED},
+        )
+
+        # Default general announcement
+        Announcement.objects.get_or_create(
+            title='2026-2027 Güz Dönemi Ders Kayıtları ve Akademik Takvim',
+            defaults={
+                'category': Announcement.Category.GENERAL,
+                'body': (
+                    'Sevgili Öğrencilerimiz,\n\n'
+                    '2026-2027 Güz dönemi ders kayıtları başlamıştır. Dönemlik en az 30 AKTS ders seçimi zorunludur. '
+                    'Genel not ortalaması (GANO) 3.00 ve üzerinde olan öğrenciler 45 AKTS, 3.00 altında olan öğrenciler ise 35 AKTS\'ye kadar ders seçebilir.\n\n'
+                    'Ders seçiminizi tamamladıktan sonra "Dönem Kaydını Kesinleştir" işlemiyle kaydınızı onaya göndermeyi unutmayınız.\n\n'
+                    'Başarılı bir dönem dileriz.'
+                ),
+                'is_active': True,
+            },
         )
 
         self.stdout.write(self.style.SUCCESS('Örnek veriler başarıyla oluşturuldu.'))

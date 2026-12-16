@@ -1,173 +1,323 @@
 {% extends 'base.html' %}
 
-{% block title %}Öğrenci Genel Bakış - UMS{% endblock %}
+{% block title %}Öğrenci Bilgi Ekranı - UMS{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <div>
-        <h4 class="text-ums fw-bold mb-1">Öğrenci Genel Bakış</h4>
-        <p class="text-muted mb-0">
-            {{ student_profile.student_number }} - {{ student_profile.user.get_full_name|default:student_profile.user.username }}
-            {% if active_term %}| Aktif dönem: {{ active_term.name }}{% else %}| Aktif dönem yok{% endif %}
-        </p>
-    </div>
-    <div class="d-flex gap-2">
-        <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seç</a>
-        <a href="{% url 'student_my_courses' %}" class="btn btn-outline-success btn-sm">Derslerim</a>
-    </div>
-</div>
+<style>
+    .obs-strip {
+        background-color: #f6f9f7;
+        border-left: 4px solid var(--ums-primary);
+        border-radius: 0.35rem;
+        padding: 0.65rem 0.85rem;
+    }
+    .obs-strip-accent {
+        border-left-color: #2d6a4f;
+    }
+    .obs-strip-info {
+        border-left-color: #0d6efd;
+    }
+    .obs-strip-warn {
+        border-left-color: #e09f3e;
+    }
+    .obs-strip-success {
+        border-left-color: #198754;
+    }
+    .obs-avatar {
+        width: 96px;
+        min-width: 96px;
+        height: 118px;
+        background: linear-gradient(145deg, #e9f2ed, #d8e8df);
+        border: 1px solid #d2e0d8;
+        border-radius: 0.4rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: var(--ums-primary);
+    }
+    .obs-ann-header {
+        background-color: #e9f2ed;
+        border-bottom: 1px solid #d6e6dd;
+        padding: 0.65rem 1rem;
+    }
+    .obs-ann-header-warn {
+        background-color: #fff3cd;
+        border-bottom: 1px solid #ffe69c;
+        padding: 0.65rem 1rem;
+    }
+</style>
 
-<div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100"><div class="card-body">
-            <div class="small text-muted mb-2">Aktif Dönem AKTS</div>
-            <div class="fs-4 fw-bold text-ums">{{ ects_policy.selected_ects }} / {{ ects_policy.max_ects }} AKTS</div>
-            <div class="small mt-1">
-                {% if ects_policy.meets_min_ects %}
-                    <span class="text-success fw-semibold">Min {{ ects_policy.min_ects }} AKTS sağlandı</span>
-                {% else %}
-                    <span class="text-danger fw-semibold">Zorunlu {{ ects_policy.min_ects }} AKTS ({{ ects_policy.missing_for_min }} eksik)</span>
-                {% endif %}
-            </div>
-        </div></div>
-    </div>
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100"><div class="card-body">
-            <div class="small text-muted mb-2">Onaylı Ders</div>
-            <div class="fs-2 fw-bold text-ums">{{ approved_count }}</div>
-            <div class="small text-muted">{{ ects_policy.approved_ects }} onaylı AKTS</div>
-        </div></div>
-    </div>
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100"><div class="card-body">
-            <div class="small text-muted mb-2">Bekleyen Başvuru</div>
-            <div class="fs-2 fw-bold text-ums">{{ pending_count }}</div>
-            <div class="small text-muted">{{ ects_policy.pending_ects }} bekleyen AKTS</div>
-        </div></div>
-    </div>
-    <div class="col-sm-6 col-xl-3">
-        <div class="card shadow-sm border-0 h-100"><div class="card-body">
-            <div class="small text-muted mb-2">Akademik Durum</div>
-            <div class="mt-1">
-                <span class="badge {{ academic_standing_badge }} fs-6">{{ academic_standing }}</span>
-            </div>
-            <div class="small text-muted mt-2">
-                Üst sınır: <strong>{{ ects_policy.max_ects }} AKTS</strong>
-            </div>
-        </div></div>
-    </div>
-</div>
-
-<div class="card shadow-sm border-0 mb-4">
-    <div class="card-header card-header-ums d-flex justify-content-between align-items-center">
-        <span>Transkript Özeti (AKTS Ağırlıklı)</span>
-        <a href="{% url 'student_my_courses' %}" class="btn btn-outline-light btn-sm">Derslerim</a>
-    </div>
-    <div class="card-body bg-white border-bottom">
-        <div class="row g-3">
-            <div class="col-sm-4">
-                <div class="small text-muted">Genel Not Ortalaması (GANO)</div>
-                <div class="fs-2 fw-bold text-ums">
-                    {% if transcript_has_grades %}{{ transcript_gpa|floatformat:2 }} / 4.00{% else %}—{% endif %}
+<div class="row g-4 align-items-start">
+    <!-- Sol Sütun: Öğrenci Kimlik ve Durum Kartı -->
+    <div class="col-lg-5 col-xl-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-body bg-white p-3">
+                <!-- Üst Kimlik Bölümü -->
+                <div class="d-flex gap-3 mb-3">
+                    <div class="obs-avatar">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" fill="currentColor" viewBox="0 0 16 16" class="opacity-75 mb-1">
+                            <path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6m2-3a2 2 0 1 1-4 0 2 2 0 0 1 4 0m4 8c0 1-1 1-1 1H3s-1 0-1-1 1-4 6-4 6 3 6 4"/>
+                        </svg>
+                        <span class="fw-bold small">{{ student_initials }}</span>
+                    </div>
+                    <div class="flex-grow-1 d-flex flex-column justify-content-between gap-2">
+                        <div class="obs-strip py-2">
+                            <div class="small text-muted fw-semibold">{{ student_profile.student_number }}</div>
+                            <div class="fw-bold text-dark text-uppercase" style="line-height: 1.25;">
+                                {{ student_profile.user.get_full_name|default:student_profile.user.username }}
+                            </div>
+                            {% if student_profile.user.email %}
+                                <div class="small text-muted mt-1">{{ student_profile.user.email }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="obs-strip obs-strip-warn py-1 px-2 small d-flex flex-wrap gap-3">
+                            <span>
+                                Ortalama:
+                                <strong class="text-ums">
+                                    {% if transcript_has_grades %}{{ transcript_gpa|floatformat:2 }}{% else %}—{% endif %}
+                                </strong>
+                            </span>
+                            <span>
+                                AKTS Limiti: <strong class="text-ums">{{ ects_policy.max_ects }}</strong>
+                            </span>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <div class="col-sm-4">
-                <div class="small text-muted">Ders Alma Limiti</div>
-                <div class="fs-4 fw-semibold text-ums">{{ ects_policy.max_ects }} AKTS</div>
-                <div class="small text-muted">3.00+ GANO: 45 AKTS · Altı: 35 AKTS</div>
-            </div>
-            <div class="col-sm-4">
-                <div class="small text-muted">Notlandırılan / Bekleyen Ders</div>
-                <div class="fs-4 fw-semibold text-ums">{{ transcript_course_count }} / {{ grading_pending_count }}</div>
+
+                <!-- Bölüm Bilgisi -->
+                <div class="obs-strip mb-2">
+                    <div class="fw-bold text-dark text-uppercase small">
+                        {{ student_department.name }}
+                        ({{ student_department.code }}{% if student_department.numeric_code %} · {{ student_department.numeric_code }}{% endif %})
+                    </div>
+                    <div class="small text-muted">MÜHENDİSLİK FAKÜLTESİ</div>
+                </div>
+
+                <!-- Dönem Kayıt / Onay Durumu -->
+                <div class="obs-strip obs-strip-info mb-2">
+                    <div class="small text-muted">Dönem Kayıt Durumu</div>
+                    {% if ects_policy.is_approved %}
+                        <div class="fw-bold text-success small mt-1">Yönetici Onayı Tamamlanmış</div>
+                    {% elif ects_policy.is_finalized %}
+                        <div class="fw-bold text-primary small mt-1">Ders Seçimi Donduruldu · Onay Bekliyor</div>
+                    {% elif ects_policy.is_reopened %}
+                        <div class="fw-bold text-danger small mt-1">Tekrar Ders Kaydına Çağrıldı</div>
+                    {% else %}
+                        <div class="fw-semibold text-secondary small mt-1">
+                            Onay Bekleniyor ({{ ects_policy.selected_ects }} / {{ ects_policy.min_ects }} AKTS)
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Aktif Dönem -->
+                <div class="obs-strip obs-strip-accent mb-2">
+                    <div class="small">
+                        <strong>Aktif Dönem:</strong> {{ active_term.name|default:"Seçilmedi" }}
+                    </div>
+                </div>
+
+                <!-- Akademik Durum & AKTS Özeti -->
+                <div class="obs-strip obs-strip-success mb-3">
+                    <div class="small">
+                        <strong>Akademik Durum:</strong>
+                        <span class="text-ums fw-semibold">{{ academic_standing }}</span>
+                    </div>
+                    <div class="small text-muted mt-1">
+                        Aktif Dönem Yükü: <strong>{{ ects_policy.selected_ects }} / {{ ects_policy.max_ects }} AKTS</strong>
+                        (Onaylı: {{ ects_policy.approved_ects }} AKTS)
+                    </div>
+                </div>
+
+                <!-- Hızlı İşlem Düğmeleri -->
+                <div class="d-grid gap-2">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a href="{% url 'student_course_select' %}" class="btn btn-ums fw-semibold">Ders Seçimi</a>
+                        <a href="{% url 'student_my_courses' %}" class="btn btn-success fw-semibold">Derslerim</a>
+                    </div>
+                    <button type="button"
+                            class="btn btn-outline-success btn-sm fw-semibold"
+                            data-bs-toggle="modal"
+                            data-bs-target="#transcriptModal">
+                        Transkript Özetini Göster
+                    </button>
+                </div>
             </div>
         </div>
     </div>
-    <div class="table-responsive bg-white">
-        {% for term_group in transcript_terms %}
-            <div class="border-bottom p-3">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <h6 class="fw-bold text-ums mb-0">{{ term_group.term.name }}</h6>
-                    <span class="small text-muted">
-                        Dönem toplamı: <strong>{{ term_group.total_ects }} AKTS</strong>
-                        {% if term_group.term_gpa is not None %}
-                            · DNO: <strong class="text-ums">{{ term_group.term_gpa|floatformat:2 }}</strong>
-                        {% endif %}
-                    </span>
-                </div>
-                <table class="table table-sm table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Ders</th>
-                            <th>Vize / Final</th>
-                            <th>Harf Notu</th>
-                            <th>Kredi / AKTS</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for row in term_group.rows %}
-                            <tr>
-                                <td><strong class="text-ums">{{ row.enrollment.offering.course.code }}</strong> - {{ row.enrollment.offering.course.title }}</td>
-                                <td class="small">
-                                    {% if row.grade and row.grade.has_midterm_entry %}
-                                        V: <strong>{{ row.grade.midterm_display }}</strong>
-                                        {% if row.grade.has_final_entry %} · F: <strong>{{ row.grade.final_display }}</strong>{% endif %}
-                                    {% elif row.grade and row.grade.score is not None %}
-                                        Puan: <strong>{{ row.grade.score }}</strong>
-                                    {% else %}
-                                        <span class="text-muted">-</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    {% if row.grade and row.grade.letter %}
-                                        <span class="badge badge-ums">{{ row.grade.letter }}</span>
-                                    {% elif row.grade and row.grade.has_midterm_entry %}
-                                        <span class="text-muted small">Ara toplam: {{ row.grade.subtotal_score }}</span>
-                                    {% else %}
-                                        <span class="text-muted">Notlandırılmayı bekliyor</span>
-                                    {% endif %}
-                                </td>
-                                <td>{{ row.enrollment.offering.course.credits }} / {{ row.enrollment.offering.course.ects }}</td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+
+    <!-- Sağ Sütun: Duyurular Paneli -->
+    <div class="col-lg-7 col-xl-8">
+        <!-- Üst Duyuru Sayaç Çubuğu -->
+        <div class="bg-white shadow-sm rounded p-3 mb-3 border-start border-4" style="border-left-color: var(--ums-primary) !important;">
+            <div class="d-flex flex-wrap gap-4 small">
+                <span>Toplam Duyuru: <strong class="text-ums">{{ total_announcements_count }}</strong></span>
+                <span>Kişisel Duyuru: <strong class="{% if personal_announcements_count %}text-danger{% else %}text-ums{% endif %}">{{ personal_announcements_count }}</strong></span>
+                <span>Genel Duyuru: <strong class="text-ums">{{ general_announcements_count }}</strong></span>
+                <span>Ders Duyuru: <strong class="text-ums">{{ course_announcements_count }}</strong></span>
             </div>
-        {% empty %}
-            <p class="text-center text-muted py-4 mb-0">Henüz transkriptinizde gösterilecek onaylı ders bulunmuyor.</p>
-        {% endfor %}
+        </div>
+
+        <!-- Kişisel Duyurular (Yönetici Çağrısı veya Kişisel Mesaj Varsa) -->
+        {% if recall_notice or personal_announcements %}
+            <div class="card shadow-sm border-0 mb-3 overflow-hidden">
+                <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold text-danger">Kişisel Duyurular</span>
+                    <span class="badge bg-danger rounded-pill">{{ personal_announcements_count }}</span>
+                </div>
+                <div class="card-body p-0 bg-white">
+                    {% if recall_notice %}
+                        <div class="{% if personal_announcements %}border-bottom{% endif %}">
+                            <div class="obs-ann-header-warn d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-dark">Tekrar Ders Kaydı Çağrısı</span>
+                                {% if recall_notice.reopen_until %}
+                                    <span class="small text-muted">Son: {{ recall_notice.reopen_until|date:"d.m.Y H:i" }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="p-3 small">
+                                <p class="mb-2">{{ recall_notice.admin_note }}</p>
+                                <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimini Düzenle</a>
+                            </div>
+                        </div>
+                    {% endif %}
+                    {% for ann in personal_announcements %}
+                        <div class="{% if not forloop.last %}border-bottom{% endif %}">
+                            <div class="obs-ann-header d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-ums">{{ ann.title }}</span>
+                                <span class="small text-muted">{{ ann.created_at|date:"d.m.Y" }}</span>
+                            </div>
+                            <div class="p-3 small text-dark">{{ ann.body|linebreaksbr }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- Genel Duyurular -->
+        <div class="card shadow-sm border-0 mb-3 overflow-hidden">
+            <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+                <span class="fw-semibold text-ums">Genel Duyurular</span>
+                <span class="badge bg-light text-dark border rounded-pill">{{ general_announcements_count }}</span>
+            </div>
+            <div class="card-body p-0 bg-white">
+                {% for ann in general_announcements %}
+                    <div class="{% if not forloop.last %}border-bottom{% endif %}">
+                        <div class="obs-ann-header d-flex justify-content-between align-items-center">
+                            <span class="fw-bold text-dark">{{ ann.title }}</span>
+                            <span class="small text-muted">{{ ann.created_at|date:"d.m.Y" }}</span>
+                        </div>
+                        <div class="p-3 small text-dark" style="line-height: 1.65;">
+                            {{ ann.body|linebreaks }}
+                        </div>
+                    </div>
+                {% empty %}
+                    <div class="p-4 text-center text-muted small">
+                        Şu anda yayında olan genel duyuru bulunmamaktadır.
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Ders Duyuruları -->
+        {% if course_announcements %}
+            <div class="card shadow-sm border-0 overflow-hidden">
+                <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold text-ums">Ders Duyuruları</span>
+                    <span class="badge bg-light text-dark border rounded-pill">{{ course_announcements_count }}</span>
+                </div>
+                <div class="card-body p-0 bg-white">
+                    {% for ann in course_announcements %}
+                        <div class="{% if not forloop.last %}border-bottom{% endif %}">
+                            <div class="obs-ann-header d-flex justify-content-between align-items-center">
+                                <span class="fw-bold text-dark">
+                                    {% if ann.course %}<span class="badge badge-ums me-1">{{ ann.course.code }}</span>{% endif %}
+                                    {{ ann.title }}
+                                </span>
+                                <span class="small text-muted">{{ ann.created_at|date:"d.m.Y" }}</span>
+                            </div>
+                            <div class="p-3 small text-dark">{{ ann.body|linebreaks }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
     </div>
 </div>
 
-<div class="card shadow-sm border-0">
-    <div class="card-header card-header-ums d-flex justify-content-between align-items-center">
-        <span>Aktif Dönem Son Başvurularım</span>
-        <a href="{% url 'student_my_courses' %}" class="btn btn-outline-light btn-sm">Tüm Başvurularım</a>
-    </div>
-    <div class="table-responsive bg-white">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th>Ders</th><th>Başvuru Tarihi</th><th>Durum</th></tr></thead>
-            <tbody>
-                {% for enrollment in enrollments %}
-                    <tr>
-                        <td><strong class="text-ums">{{ enrollment.offering.course.code }}</strong> - {{ enrollment.offering.course.title }}</td>
-                        <td>{{ enrollment.created_at|date:"d.m.Y H:i" }}</td>
-                        <td>
-                            {% if enrollment.status == 'APPROVED' %}
-                                <span class="badge bg-success">Onaylandı</span>
-                            {% elif enrollment.status == 'PENDING' %}
-                                <span class="badge bg-warning text-dark">Beklemede</span>
-                            {% else %}
-                                <span class="badge bg-danger">Reddedildi</span>
-                            {% endif %}
-                        </td>
-                    </tr>
+<!-- Transkript Özeti Modalı -->
+<div class="modal fade" id="transcriptModal" tabindex="-1" aria-labelledby="transcriptModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header card-header-ums">
+                <h5 class="modal-title fw-bold" id="transcriptModalLabel">Transkript Özeti</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body bg-white">
+                <div class="d-flex flex-wrap justify-content-between align-items-center bg-light border rounded p-3 mb-3">
+                    <div>
+                        <div class="small text-muted">Genel Not Ortalaması (GANO)</div>
+                        <div class="fs-4 fw-bold text-ums">
+                            {% if transcript_has_grades %}{{ transcript_gpa|floatformat:2 }} / 4.00{% else %}—{% endif %}
+                        </div>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge {{ academic_standing_badge }}">{{ academic_standing }}</span>
+                        <div class="small text-muted mt-1">Notlandırılmış Ders: {{ transcript_course_count }}</div>
+                    </div>
+                </div>
+
+                {% for term_group in transcript_terms %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold text-ums mb-0">{{ term_group.term.name }}</h6>
+                            <span class="small text-muted">
+                                {{ term_group.total_ects }} AKTS
+                                {% if term_group.term_gpa is not None %}
+                                    · DNO: <strong class="text-ums">{{ term_group.term_gpa|floatformat:2 }}</strong>
+                                {% endif %}
+                            </span>
+                        </div>
+                        <table class="table table-sm table-hover align-middle mb-0 border">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Ders</th>
+                                    <th>Vize / Final</th>
+                                    <th>Harf Notu</th>
+                                    <th>AKTS</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in term_group.rows %}
+                                    <tr>
+                                        <td><strong class="text-ums">{{ row.enrollment.offering.course.code }}</strong> - {{ row.enrollment.offering.course.title }}</td>
+                                        <td class="small">
+                                            {% if row.grade and row.grade.has_midterm_entry %}
+                                                V: <strong>{{ row.grade.midterm_display }}</strong>
+                                                {% if row.grade.has_final_entry %} · F: <strong>{{ row.grade.final_display }}</strong>{% endif %}
+                                            {% elif row.grade and row.grade.score is not None %}
+                                                {{ row.grade.score }}
+                                            {% else %}-{% endif %}
+                                        </td>
+                                        <td>
+                                            {% if row.grade and row.grade.letter %}
+                                                <span class="badge badge-ums">{{ row.grade.letter }}</span>
+                                            {% else %}
+                                                <span class="text-muted small">—</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ row.enrollment.offering.course.ects }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 {% empty %}
-                    <tr><td colspan="3" class="text-center text-muted py-4">
-                        {% if active_term %}Aktif dönem için henüz başvurunuz yok.{% else %}Başvuruları görmek için önce bir aktif dönem açılmalıdır.{% endif %}
-                    </td></tr>
+                    <p class="text-center text-muted py-4 mb-0">Henüz transkriptinizde gösterilecek onaylı ders bulunmamaktadır.</p>
                 {% endfor %}
-            </tbody>
-        </table>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Kapat</button>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}

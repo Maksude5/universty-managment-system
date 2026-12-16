@@ -3,6 +3,7 @@ from django.shortcuts import redirect, render
 
 from apps.academics.models import AcademicTerm, CourseOffering
 from apps.accounts.decorators import get_dashboard_url_for_user, role_required
+from apps.dashboard.models import Announcement
 from apps.enrollment.models import Enrollment
 from apps.grades.models import GradeChangeRequest
 from apps.grades.services import calculate_transcript, get_student_ects_policy
@@ -65,17 +66,17 @@ def staff_dashboard_view(request):
 @role_required('STUDENT')
 def student_dashboard_view(request):
     student_profile = request.user.student_profile
+    student_department = student_profile.resolved_department
     active_term = AcademicTerm.objects.filter(is_active=True).first()
-    enrollments = Enrollment.objects.none()
+    active_course_ids = []
 
     if active_term:
-        enrollments = (
+        active_course_ids = list(
             Enrollment.objects.filter(
                 student=student_profile,
                 offering__term=active_term,
-            )
-            .select_related('offering__course', 'offering__term')
-            .order_by('-created_at')
+                status__in=[Enrollment.Status.PENDING, Enrollment.Status.APPROVED],
+            ).values_list('offering__course_id', flat=True)
         )
 
     transcript_enrollments = (
@@ -89,10 +90,49 @@ def student_dashboard_view(request):
     transcript = calculate_transcript(transcript_enrollments)
     ects_policy = get_student_ects_policy(student_profile, active_term)
 
+    general_announcements = list(
+        Announcement.objects.filter(
+            is_active=True,
+            category=Announcement.Category.GENERAL,
+        )
+        .filter(Q(department__isnull=True) | Q(department=student_department))
+        .order_by('-created_at')[:10]
+    )
+    course_announcements = list(
+        Announcement.objects.filter(
+            is_active=True,
+            category=Announcement.Category.COURSE,
+            course_id__in=active_course_ids,
+        )
+        .select_related('course')
+        .order_by('-created_at')[:10]
+    ) if active_course_ids else []
+    personal_announcements = list(
+        Announcement.objects.filter(
+            is_active=True,
+            category=Announcement.Category.PERSONAL,
+            target_student=student_profile,
+        ).order_by('-created_at')[:10]
+    )
+
+    recall_notice = ects_policy['registration'] if ects_policy['is_reopened'] else None
+    personal_count = len(personal_announcements) + (1 if recall_notice else 0)
+    general_count = len(general_announcements)
+    course_count = len(course_announcements)
+
+    first = (student_profile.user.first_name or '').strip()
+    last = (student_profile.user.last_name or '').strip()
+    initials = (
+        f"{first[:1]}{last[:1]}".upper()
+        if (first or last)
+        else student_profile.user.username[:2].upper()
+    )
+
     context = {
         'student_profile': student_profile,
+        'student_department': student_department,
+        'student_initials': initials,
         'active_term': active_term,
-        'enrollments': enrollments[:5],
         'ects_policy': ects_policy,
         'transcript_terms': transcript['term_groups'],
         'transcript_gpa': transcript['gpa'],
@@ -100,14 +140,13 @@ def student_dashboard_view(request):
         'transcript_course_count': transcript['graded_course_count'],
         'academic_standing': transcript['academic_standing'],
         'academic_standing_badge': transcript['academic_standing_badge'],
-        'grading_pending_count': Enrollment.objects.filter(
-            student=student_profile,
-            status=Enrollment.Status.APPROVED,
-        )
-        .filter(Q(grade__isnull=True) | Q(grade__letter=''))
-        .count(),
-        'approved_count': enrollments.filter(status=Enrollment.Status.APPROVED).count(),
-        'pending_count': enrollments.filter(status=Enrollment.Status.PENDING).count(),
-        'rejected_count': enrollments.filter(status=Enrollment.Status.REJECTED).count(),
+        'recall_notice': recall_notice,
+        'personal_announcements': personal_announcements,
+        'general_announcements': general_announcements,
+        'course_announcements': course_announcements,
+        'personal_announcements_count': personal_count,
+        'general_announcements_count': general_count,
+        'course_announcements_count': course_count,
+        'total_announcements_count': personal_count + general_count + course_count,
     }
     return render(request, 'dashboard/student_dashboard.html', context)
