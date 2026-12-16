@@ -36,6 +36,8 @@ def staff_grade_entry_view(request, offering_id: int):
     )
     if offering.instructor_id != staff_profile.id:
         raise PermissionDenied('Yalnızca kendi verdiğiniz derslerin notlarını girebilirsiniz.')
+    if not offering.term.is_active:
+        raise PermissionDenied('Bu ders pasif bir döneme ait olduğu için not girişi yapılamaz.')
 
     approved_enrollments = (
         Enrollment.objects.filter(offering=offering, status=Enrollment.Status.APPROVED)
