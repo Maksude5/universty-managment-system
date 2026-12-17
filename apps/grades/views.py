@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -46,6 +47,7 @@ def staff_course_list_view(request):
 
 
 @role_required(['ACADEMIC'])
+@transaction.atomic
 def staff_grade_entry_view(request, offering_id: int):
     staff_profile = request.user.staff_profile
     offering = get_object_or_404(
@@ -57,6 +59,8 @@ def staff_grade_entry_view(request, offering_id: int):
     if not offering.term.is_active:
         raise PermissionDenied('Bu ders pasif bir döneme ait olduğu için not girişi yapılamaz.')
 
+    if request.method == 'POST':
+        CourseOffering.objects.select_for_update().get(pk=offering.pk)
     approved_enrollments = list(
         Enrollment.objects.filter(offering=offering, status=Enrollment.Status.APPROVED)
         .select_related('student__user', 'grade')
@@ -128,7 +132,7 @@ def staff_grade_entry_view(request, offering_id: int):
 
         # Default action: save midterm and (if unlocked) final scores + absent flags
         gate = GradeService.get_midterm_gate_status(offering)
-        updated_count = 0
+        changes = []
         relocked_count = 0
         errors = []
         blocked_final_attempt = False
@@ -158,24 +162,7 @@ def staff_grade_entry_view(request, offering_id: int):
             has_midterm_input = has_midterm_val or midterm_absent_checked
             has_final_input = has_final_val or final_absent_checked
 
-            # Also handle unchecking an unlocked/draft absent checkbox without entering a new score
-            midterm_absent_cleared = (
-                grade_obj is not None
-                and grade_obj.midterm_absent
-                and not midterm_absent_checked
-                and not grade_obj.is_midterm_locked
-                and not has_midterm_val
-            )
-            final_absent_cleared = (
-                gate['can_enter_finals']
-                and grade_obj is not None
-                and grade_obj.final_absent
-                and not final_absent_checked
-                and not grade_obj.is_final_locked
-                and not has_final_val
-            )
-
-            if not (has_midterm_input or has_final_input or midterm_absent_cleared or final_absent_cleared):
+            if not (has_midterm_input or has_final_input):
                 continue
 
             if grade_obj is None:
@@ -248,13 +235,19 @@ def staff_grade_entry_view(request, offering_id: int):
                                 relocked_count += 1
 
             if changed:
-                grade_obj.save()
-                updated_count += 1
+                changes.append(grade_obj)
 
         if blocked_final_attempt:
-            messages.error(request, gate['finals_block_reason'])
-        for err in errors:
-            messages.error(request, err)
+            errors.append(gate['finals_block_reason'])
+        if errors:
+            for err in errors:
+                messages.error(request, err)
+            messages.warning(request, 'Hiçbir not kaydedilmedi. Hataları düzeltip yeniden deneyin.')
+            return redirect('staff_grade_entry', offering_id=offering.id)
+
+        for grade_obj in changes:
+            grade_obj.save()
+        updated_count = len(changes)
         if updated_count:
             msg = f"{updated_count} öğrencinin notu kaydedildi."
             if relocked_count:
@@ -294,7 +287,7 @@ def staff_grade_entry_view(request, offering_id: int):
     for enr in approved_enrollments:
         grade = getattr(enr, 'grade', None)
         absent_cnt = absent_counts.get(enr.student_id, 0)
-        absence_rate = round((absent_cnt / total_sessions) * 100) if total_sessions else 0
+        absence_rate = round((absent_cnt / total_sessions) * 100, 2) if total_sessions else 0
 
         student_rows.append(
             {
@@ -313,7 +306,7 @@ def staff_grade_entry_view(request, offering_id: int):
                 'absent_count': absent_cnt,
                 'total_sessions': total_sessions,
                 'absence_rate': absence_rate,
-                'is_failed_by_absence': total_sessions > 0 and absence_rate >= ABSENCE_FAIL_PERCENT,
+                'is_failed_by_absence': total_sessions > 0 and absent_cnt * 100 >= ABSENCE_FAIL_PERCENT * total_sessions,
             }
         )
 

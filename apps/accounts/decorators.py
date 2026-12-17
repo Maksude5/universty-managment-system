@@ -41,6 +41,10 @@ def role_required(allowed_roles):
             if not has_role:
                 raise PermissionDenied('Bu sayfaya erişim yetkiniz bulunmamaktadır.')
 
+            if user.role == 'STUDENT' and 'STUDENT' in allowed_set and not hasattr(user, 'student_profile'):
+                raise PermissionDenied('Öğrenci profili eksik. Sistem yöneticisine başvurun.')
+            if user.role == 'ACADEMIC' and 'ACADEMIC' in allowed_set and not hasattr(user, 'staff_profile'):
+                raise PermissionDenied('Akademisyen profili eksik. Sistem yöneticisine başvurun.')
             return view_func(request, *args, **kwargs)
 
         return _wrapped_view

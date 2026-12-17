@@ -27,7 +27,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="session_date" class="form-label fw-semibold">Oturum Tarihi</label>
-                            <input type="date" class="form-control" id="session_date" name="session_date" value="{{ default_date }}" required>
+                            <input type="date" class="form-control" id="session_date" name="session_date" min="{{ offering.term.start_date|date:'Y-m-d' }}" max="{{ offering.term.end_date|date:'Y-m-d' }}" value="{{ default_date }}" required>
                         </div>
                     </div>
                 </div>
