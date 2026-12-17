@@ -6,13 +6,31 @@
         <h1 class="h4 text-ums fw-bold mb-1">Haftalık Ders Programım</h1>
         {% if term %}<p class="text-muted mb-0">{{ term.name }} · Onaylı dersler</p>{% endif %}
     </div>
-    <a class="btn btn-outline-success btn-sm" href="{% url 'student_my_courses' %}">Derslerim</a>
+    <div class="d-flex gap-2 d-print-none">
+        {% if schedule or unscheduled %}
+            <button type="button" class="btn btn-ums btn-sm" onclick="window.print()">Yazdır / PDF kaydet</button>
+        {% endif %}
+        <a class="btn btn-outline-success btn-sm" href="{% url 'student_my_courses' %}">Derslerim</a>
+    </div>
 </div>
 {% if not term %}
     <p class="alert alert-info">Aktif dönem bulunmuyor.</p>
 {% elif not schedule and not unscheduled %}
     <p class="alert alert-info">Bu dönem için henüz onaylanmış dersiniz yok.</p>
 {% endif %}
+<style>
+    @media print {
+        @page {size:A4 landscape; margin:10mm}
+        nav, footer, .plan .mode, .plan .today, main .alert-dismissible {display:none !important}
+        main.container {max-width:none; padding:0 !important}
+        .plan .sheet {overflow:visible; box-shadow:none; border-radius:0}
+        .plan .sheet h2, .plan .sheet .axis {background:white; color:black; box-shadow:none; padding:6pt; border-bottom:1pt solid}
+        .plan .sheet .period {padding:6pt !important; break-inside:avoid}
+        .plan .sheet .subject {font-size:10pt}
+        .plan .room {margin-top:4pt}
+        .plan .sheet article {break-inside:avoid}
+    }
+</style>
 {% if schedule %}
 <style>
     .plan {--ink:#163e31; --line:#d8e3dd; color:#20392f; margin-bottom:1.5rem}
@@ -37,7 +55,7 @@
     .plan .room {font-size:.83rem; font-weight:600; margin-top:.75rem; display:flex; align-items:center; gap:5px}
     .plan .time {font-variant-numeric:tabular-nums; color:#244e3d; font-weight:650}
     .plan .inline-time {float:right; font-size:.85rem}
-    @media (min-width: 992px) {
+    @media screen and (min-width: 992px), print {
         .plan .mode {display:block}
         .plan:not(:has(input:checked)) .sheet {
             display:grid; grid-template-columns:108px repeat({{ schedule|length }},minmax(0,1fr));
