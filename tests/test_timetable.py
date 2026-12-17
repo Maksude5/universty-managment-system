@@ -45,6 +45,7 @@ class TimetableTests(TestCase):
             )
         response = self.client.get(self.url)
         self.assertContains(response, 'B12', count=3)
+        self.assertContains(response, 'window.print()')
         self.assertEqual(len(response.context['intervals']), 3)
         html = response.content.decode()
         self.assertLess(html.index('Pazartesi'), html.index('Çarşamba'))
@@ -76,7 +77,9 @@ class TimetableTests(TestCase):
             self.assertNotContains(response, code)
 
     def test_empty_timetable(self):
-        self.assertContains(self.client.get(self.url), 'henüz onaylanmış dersiniz yok')
+        response = self.client.get(self.url)
+        self.assertContains(response, 'henüz onaylanmış dersiniz yok')
+        self.assertNotContains(response, 'window.print()')
 
     def test_access(self):
         self.client.force_login(self.staff.user)
