@@ -240,14 +240,14 @@ class GradeService:
             grade = getattr(enr, 'grade', None)
             if grade and grade.has_midterm_entry:
                 entered += 1
-                if grade.midterm_approved:
+                if grade.is_midterm_locked:
                     locked += 1
             else:
                 missing_midterms.append(enr.student.student_number)
 
             if grade and grade.has_final_entry:
                 finals_entered += 1
-                if grade.final_approved:
+                if grade.is_final_locked:
                     finals_locked += 1
             else:
                 missing_finals.append(enr.student.student_number)
@@ -443,7 +443,7 @@ class GradeService:
         - apply_score=True: directly applies the requested score and keeps the exam locked.
         """
         try:
-            change_req = GradeChangeRequest.objects.select_related(
+            change_req = GradeChangeRequest.objects.select_for_update().select_related(
                 'grade__enrollment__offering',
                 'grade__enrollment__student__user',
             ).get(id=request_id)
@@ -495,7 +495,7 @@ class GradeService:
     ) -> GradeChangeRequest:
         """Reject a pending grade change request."""
         try:
-            change_req = GradeChangeRequest.objects.get(id=request_id)
+            change_req = GradeChangeRequest.objects.select_for_update().get(id=request_id)
         except GradeChangeRequest.DoesNotExist as exc:
             raise ValidationError('Not değişiklik talebi bulunamadı.') from exc
 

@@ -78,6 +78,8 @@ class AcademicTerm(models.Model):
 
     def clean(self) -> None:
         super().clean()
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            raise ValidationError('Dönem bitişi başlangıçtan önce olamaz.')
         if (
             self.registration_start
             and self.registration_end
@@ -225,6 +227,11 @@ class CoursePrerequisite(models.Model):
 
     def clean(self) -> None:
         super().clean()
+        from apps.grades.services import LETTER_GRADE_POINTS
+
+        self.min_grade = (self.min_grade or '').strip().upper()
+        if self.min_grade not in LETTER_GRADE_POINTS or self.min_grade == 'FF':
+            raise ValidationError({'min_grade': 'Geçerli bir geçme notu seçin (DD ile AA arası).'})
         if not self.course_id or not self.prerequisite_course_id:
             return
 
@@ -304,10 +311,18 @@ class CourseOffering(models.Model):
 
     def clean(self) -> None:
         super().clean()
-        if self.midterm_weight + self.final_weight != 100:
+        if self.quota is None or self.quota < 1:
+            raise ValidationError({'quota': 'Kontenjan en az 1 olmalıdır.'})
+        if self.pk and self.quota < self.occupied_count:
+            raise ValidationError({'quota': 'Kontenjan, onaylı ve bekleyen kayıt toplamından az olamaz.'})
+        weights = (self.midterm_weight, self.final_weight)
+        if any(w is None or not 0 <= w <= 100 for w in weights) or sum(weights) != 100:
             raise ValidationError('Vize ve final ağırlıklarının toplamı 100 olmalıdır.')
 
+    @transaction.atomic
     def save(self, *args, **kwargs):
+        if not self._state.adding:
+            CourseOffering.objects.select_for_update().only('pk').order_by().get(pk=self.pk)
         self.clean()
         super().save(*args, **kwargs)
 

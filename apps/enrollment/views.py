@@ -122,11 +122,17 @@ def student_course_select_view(request):
 
     past_grades_by_course = {}
     for g in (
-        Grade.objects.filter(enrollment__student=student_profile)
+        Grade.objects.filter(
+            enrollment__student=student_profile, enrollment__status=Enrollment.Status.APPROVED,
+        )
         .exclude(letter='')
         .select_related('enrollment__offering__course')
+        .order_by('-enrollment__offering__term__start_date', '-pk')
     ):
-        past_grades_by_course[g.enrollment.offering.course_id] = g
+        course_id = g.enrollment.offering.course_id
+        previous = past_grades_by_course.get(course_id)
+        if previous is None or g.letter in NO_RETAKE_LETTERS:
+            past_grades_by_course[course_id] = g
 
     ects_policy = get_student_ects_policy(student_profile, active_term)
 
@@ -221,7 +227,7 @@ def _build_course_card(enrollment, student_profile):
     excused_count = sum(
         1 for rec in records_qs if rec.status == AttendanceRecord.Status.EXCUSED
     )
-    absence_rate = round((absent_count / total_sessions) * 100) if total_sessions else 0
+    absence_rate = round((absent_count / total_sessions) * 100, 2) if total_sessions else 0
     session_details = [
         {'session': sess, 'record': records_by_session.get(sess.id)}
         for sess in sessions
@@ -238,7 +244,7 @@ def _build_course_card(enrollment, student_profile):
         'excused_count': excused_count,
         'absence_rate': absence_rate,
         'session_details': session_details,
-        'is_failed_by_absence': total_sessions > 0 and absence_rate >= ABSENCE_FAIL_PERCENT,
+        'is_failed_by_absence': total_sessions > 0 and absent_count * 100 >= ABSENCE_FAIL_PERCENT * total_sessions,
         'can_drop': bool(
             offering.term.is_active
             and enrollment.status == Enrollment.Status.PENDING
@@ -354,6 +360,8 @@ def _parse_local_datetime(raw_value: str):
 def admin_enrollment_approvals_view(request):
     if request.method == 'POST':
         action = request.POST.get('action')
+        if request.user.department_id:
+            raise PermissionDenied('Genel akademik takvimi yalnızca merkezi yönetici değiştirebilir.')
         if action == 'set_active_term':
             term_id = request.POST.get('term_id')
             try:
@@ -424,34 +432,7 @@ def admin_enrollment_approvals_view(request):
                 messages.error(request, error_msg)
             return redirect('admin_enrollment_approvals')
 
-        # Keep direct single-enrollment approve/reject support for backward compatibility
-        enrollment_id = request.POST.get('enrollment_id')
-        try:
-            enrollment_id_int = int(enrollment_id)
-        except (TypeError, ValueError):
-            messages.error(request, 'Geçersiz kayıt numarası.')
-            return redirect('admin_enrollment_approvals')
-
-        try:
-            if action == 'approve':
-                enrollment = EnrollmentService.approve_enrollment_request(enrollment_id_int)
-                messages.success(
-                    request,
-                    f"{enrollment.student.student_number} - {enrollment.offering.course.code} başvurusu onaylandı.",
-                )
-            elif action == 'reject':
-                enrollment = EnrollmentService.reject_enrollment_request(enrollment_id_int)
-                messages.warning(
-                    request,
-                    f"{enrollment.student.student_number} - {enrollment.offering.course.code} başvurusu reddedildi.",
-                )
-            else:
-                messages.error(request, 'Geçersiz işlem.')
-        except ValidationError as exc:
-            error_msg = '; '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
-            messages.error(request, error_msg)
-
-        return redirect('admin_enrollment_approvals')
+        raise PermissionDenied('Kayıt işlemleri için öğrenci detay ekranını kullanın.')
 
     terms = AcademicTerm.objects.all()
     active_term = AcademicTerm.objects.filter(is_active=True).first()

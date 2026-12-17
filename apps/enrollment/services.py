@@ -1,7 +1,6 @@
 from datetime import timedelta
 import threading
 from contextlib import contextmanager
-from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
@@ -44,10 +43,13 @@ class EnrollmentService:
 
     @staticmethod
     def _has_satisfied_prerequisite(student_profile, prereq: CoursePrerequisite) -> bool:
-        min_points = LETTER_GRADE_POINTS.get(prereq.min_grade, Decimal('1.0'))
+        min_points = LETTER_GRADE_POINTS.get(prereq.min_grade)
+        if not min_points:
+            return False
         passed_grades = Grade.objects.filter(
             enrollment__student=student_profile,
             enrollment__offering__course=prereq.prerequisite_course,
+            enrollment__status=Enrollment.Status.APPROVED,
             is_passed=True,
         ).exclude(letter='')
         for grade in passed_grades:
@@ -193,6 +195,7 @@ class EnrollmentService:
         already_passed_high = Grade.objects.filter(
             enrollment__student=student_profile,
             enrollment__offering__course=offering.course,
+            enrollment__status=Enrollment.Status.APPROVED,
             is_passed=True,
             letter__in=NO_RETAKE_LETTERS,
         ).exists()
@@ -233,7 +236,8 @@ class EnrollmentService:
 
         if existing and existing.status == Enrollment.Status.REJECTED:
             existing.status = Enrollment.Status.PENDING
-            existing.save(update_fields=['status'])
+            existing.created_at = get_current_time()
+            existing.save(update_fields=['status', 'created_at'])
             return existing
 
         return Enrollment.objects.create(
@@ -254,6 +258,7 @@ class EnrollmentService:
     @staticmethod
     @transaction.atomic
     def _drop_enrollment_tx(student_profile, enrollment_id: int) -> str:
+        StudentProfile.objects.select_for_update().get(pk=student_profile.pk)
         try:
             enrollment = (
                 Enrollment.objects.select_related('offering__course', 'offering__term')
@@ -298,6 +303,7 @@ class EnrollmentService:
     @staticmethod
     @transaction.atomic
     def _finalize_term_registration_tx(student_profile, term) -> TermRegistration:
+        StudentProfile.objects.select_for_update().get(pk=student_profile.pk)
         EnrollmentService.ensure_student_can_modify(student_profile, term)
 
         policy = get_student_ects_policy(student_profile, term)
@@ -336,6 +342,7 @@ class EnrollmentService:
     @staticmethod
     @transaction.atomic
     def _approve_student_registration_tx(student_profile, term) -> list[Enrollment]:
+        StudentProfile.objects.select_for_update().get(pk=student_profile.pk)
         EnrollmentService.ensure_approval_window_open(term)
 
         pending_enrollments = list(
@@ -351,7 +358,9 @@ class EnrollmentService:
             raise ValidationError('Bu öğrencinin onay bekleyen dersi bulunmamaktadır.')
 
         policy = get_student_ects_policy(student_profile, term)
-        if policy['is_reopened']:
+        if TermRegistration.objects.filter(
+            student=student_profile, term=term, status=TermRegistration.Status.REVISION_REQUESTED,
+        ).exists():
             raise ValidationError(
                 'Öğrenci şu anda tekrar ders kaydı düzenleme aşamasındadır. '
                 'Öğrenci kaydını yeniden kesinleştirip dondurduktan sonra onaylayabilirsiniz.'
@@ -447,6 +456,7 @@ class EnrollmentService:
         if hours < 1 or hours > 168:
             raise ValidationError('Özel kayıt süresi 1 ile 168 saat arasında olmalıdır.')
 
+        StudentProfile.objects.select_for_update().get(pk=student_profile.pk)
         if revert_approved:
             approved_enrs = Enrollment.objects.filter(
                 student=student_profile,
@@ -493,6 +503,7 @@ class EnrollmentService:
         except Enrollment.DoesNotExist as exc:
             raise ValidationError('Kayıt başvurusu bulunamadı.') from exc
 
+        StudentProfile.objects.select_for_update().get(pk=enrollment.student_id)
         offering = (
             CourseOffering.objects.select_for_update()
             .select_related('term', 'course')
@@ -500,7 +511,10 @@ class EnrollmentService:
         )
 
         # Re-read enrollment inside the offering lock to prevent stale state.
-        enrollment.refresh_from_db()
+        try:
+            enrollment.refresh_from_db()
+        except Enrollment.DoesNotExist as exc:
+            raise ValidationError('Kayıt başvurusu artık mevcut değil.') from exc
 
         EnrollmentService.ensure_approval_window_open(offering.term)
 
@@ -548,8 +562,12 @@ class EnrollmentService:
         except Enrollment.DoesNotExist as exc:
             raise ValidationError('Kayıt başvurusu bulunamadı.') from exc
 
+        StudentProfile.objects.select_for_update().get(pk=enrollment.student_id)
         CourseOffering.objects.select_for_update().get(id=enrollment.offering_id)
-        enrollment.refresh_from_db()
+        try:
+            enrollment.refresh_from_db()
+        except Enrollment.DoesNotExist as exc:
+            raise ValidationError('Kayıt başvurusu artık mevcut değil.') from exc
 
         EnrollmentService.ensure_approval_window_open(enrollment.offering.term)
 

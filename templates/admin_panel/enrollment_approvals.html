@@ -84,6 +84,7 @@
             <span class="badge bg-secondary">Aktif Dönem Yok</span>
         {% endif %}
     </div>
+    {% if not scoped_department %}
     <div class="card-body bg-white">
         <form method="post" class="row g-2 align-items-center mb-3 pb-3 border-bottom">
             {% csrf_token %}
@@ -103,12 +104,12 @@
             {% if active_term %}
                 <div class="col-md text-md-end d-flex flex-wrap justify-content-md-end gap-2">
                     {% if active_term.registration_phase != 'REGISTRATION' %}
-                        <button type="submit" name="action" value="quick_open_registration" class="btn btn-outline-success btn-sm">
+                        <button type="submit" name="action" value="quick_open_registration" onclick="return confirm('Bu işlem aktif dönemdeki tüm öğrencilerin kayıt takvimini değiştirecek. Devam edilsin mi?')" class="btn btn-outline-success btn-sm">
                             Ders Seçimini Aç
                         </button>
                     {% endif %}
                     {% if active_term.registration_phase != 'APPROVAL' %}
-                        <button type="submit" name="action" value="quick_open_approval" class="btn btn-primary btn-sm">
+                        <button type="submit" name="action" value="quick_open_approval" onclick="return confirm('Bu işlem aktif dönemdeki tüm öğrencilerin kayıt takvimini değiştirecek. Devam edilsin mi?')" class="btn btn-primary btn-sm">
                             Seçimi Bitir &amp; Onay Dönemini Aç
                         </button>
                     {% endif %}
@@ -146,6 +147,7 @@
             </form>
         {% endif %}
     </div>
+    {% endif %}
 </div>
 
 <div class="card shadow-sm border-0">

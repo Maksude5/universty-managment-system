@@ -82,7 +82,7 @@
                 {% elif ects_policy.meets_min_ects %}
                     <span class="badge bg-info text-dark fs-6">30+ AKTS Sağlandı</span>
                 {% else %}
-                    <span class="badge bg-warning text-dark fs-6">30 AKTS Eksik ({{ ects_policy.missing_for_min }} kaldı)</span>
+                    <span class="badge bg-warning text-dark fs-6">{{ ects_policy.missing_for_min }} AKTS eksik</span>
                 {% endif %}
             </div>
         </div>
@@ -98,12 +98,15 @@
     <div class="card-header card-header-ums d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span class="fw-semibold">Onay Bekleyen Dersleri ({{ pending_enrollments|length }})</span>
         {% if pending_enrollments %}
+            {% if ects_policy.registration.status == 'REVISION_REQUESTED' %}
+                <span>Öğrencinin yeniden kesinleştirmesi bekleniyor.</span>
+            {% endif %}
             <form method="post" class="m-0" onsubmit="return confirm('Bu öğrencinin bekleyen TÜM dersleri ({{ pending_enrollments|length }} ders) aynı anda onaylanacaktır. Devam edilsin mi?');">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="approve_all">
                 <button type="submit"
                         class="btn btn-light btn-sm fw-semibold text-ums"
-                        {% if not can_approve_now %}disabled{% endif %}
+                        {% if not can_approve_now or ects_policy.registration.status == 'REVISION_REQUESTED' or not ects_policy.meets_min_ects or ects_policy.exceeds_max_ects %}disabled{% endif %}
                         title="{% if not can_approve_now %}Ders seçim süresi bittikten sonra onaylayabilirsiniz{% endif %}">
                     Tüm Dersleri Onayla (Tek Seferde)
                 </button>

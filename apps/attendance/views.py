@@ -2,6 +2,7 @@ from datetime import date
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.academics.models import CourseOffering
@@ -36,33 +37,33 @@ def staff_attendance_entry_view(request, offering_id: int):
         try:
             session_date = date.fromisoformat(session_date_str)
             sequence = int(sequence_str)
-            if sequence < 1:
+            if not 1 <= sequence <= 2147483647:
                 raise ValueError('Hafta sırası en az 1 olmalıdır.')
         except ValueError:
             messages.error(request, 'Lütfen geçerli bir tarih ve pozitif hafta sırası girin.')
             return redirect('staff_attendance_entry', offering_id=offering.id)
 
-        session_obj, _ = AttendanceSession.objects.update_or_create(
-            offering=offering,
-            sequence=sequence,
-            defaults={'session_date': session_date},
-        )
+        if not offering.term.start_date <= session_date <= offering.term.end_date:
+            messages.error(request, 'Yoklama tarihi dersin dönem aralığında olmalıdır.')
+            return redirect('staff_attendance_entry', offering_id=offering.pk)
 
-        valid_statuses = {choice[0] for choice in AttendanceRecord.Status.choices}
-        saved_count = 0
-        for enrollment in approved_enrollments:
-            status_val = request.POST.get(
-                f'status_{enrollment.student_id}',
-                AttendanceRecord.Status.PRESENT,
+        statuses = {
+            enr.student_id: request.POST.get(f'status_{enr.student_id}')
+            for enr in approved_enrollments
+        }
+        if not statuses or any(status not in AttendanceRecord.Status.values for status in statuses.values()):
+            messages.error(request, 'Yoklama kaydedilmedi. Her öğrenci için geçerli bir durum seçin.')
+            return redirect('staff_attendance_entry', offering_id=offering.pk)
+
+        with transaction.atomic():
+            session_obj, _ = AttendanceSession.objects.update_or_create(
+                offering=offering, sequence=sequence, defaults={'session_date': session_date},
             )
-            if status_val not in valid_statuses:
-                status_val = AttendanceRecord.Status.PRESENT
-            AttendanceRecord.objects.update_or_create(
-                session=session_obj,
-                student=enrollment.student,
-                defaults={'status': status_val},
-            )
-            saved_count += 1
+            for student_id, status in statuses.items():
+                AttendanceRecord.objects.update_or_create(
+                    session=session_obj, student_id=student_id, defaults={'status': status},
+                )
+        saved_count = len(statuses)
 
         messages.success(
             request,
@@ -89,7 +90,7 @@ def staff_attendance_entry_view(request, offering_id: int):
     default_date = (
         selected_session.session_date.isoformat()
         if selected_session
-        else date.today().isoformat()
+        else min(max(date.today(), offering.term.start_date), offering.term.end_date).isoformat()
     )
 
     student_rows = [
