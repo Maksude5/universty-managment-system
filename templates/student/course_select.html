@@ -155,7 +155,7 @@
                         <input type="hidden" name="action" value="finalize">
                         <button type="submit"
                                 class="btn btn-ums btn-sm fw-semibold"
-                                {% if ects_policy.is_finalized %}disabled{% endif %}>
+                                {% if ects_policy.is_finalized or not ects_policy.meets_min_ects or ects_policy.exceeds_max_ects %}disabled{% endif %}>
                             {% if ects_policy.is_approved %}
                                 Kayıt Onaylandı ✓
                             {% elif ects_policy.is_finalized %}
@@ -174,10 +174,8 @@
                     </div>
                 </div>
             </div>
-            <div class="progress" style="height: 8px;">
-                <div class="progress-bar {% if ects_policy.meets_min_ects %}bg-success{% else %}bg-warning{% endif %}"
-                     style="width: {{ ects_policy.progress_percent }}%;"></div>
-            </div>
+            <progress class="w-100 {% if ects_policy.meets_min_ects %}text-success{% else %}text-warning{% endif %}" style="height: 8px; accent-color: currentColor"
+                      aria-label="Seçilen AKTS oranı" max="100" value="{{ ects_policy.progress_percent }}"></progress>
         </div>
     </div>
 
@@ -254,7 +252,7 @@
                         </a>
                     </div>
                 {% endif %}
-                <span id="courseCount" class="badge bg-light text-dark">{{ available_rows|length }} ders</span>
+                <span id="courseCount" aria-live="polite" class="badge bg-light text-dark">{{ available_rows|length }} ders</span>
             </div>
         </div>
         <div class="table-responsive bg-white">
@@ -322,12 +320,14 @@
                                     <button type="button" class="btn btn-outline-danger btn-sm" disabled>Saat çakışması</button>
                                 {% elif row.offering.remaining_quota == 0 %}
                                     <button type="button" class="btn btn-secondary btn-sm" disabled>Kontenjan Dolu</button>
+                                {% elif row.would_exceed_ects %}
+                                    <button type="button" class="btn btn-secondary btn-sm" disabled>AKTS Sınırı</button>
                                 {% else %}
                                     <form method="post" class="d-inline">
                                         {% csrf_token %}
                                         <input type="hidden" name="offering_id" value="{{ row.offering.id }}">
                                         <button type="submit"
-                                                class="btn {% if row.would_exceed_ects %}btn-outline-secondary{% else %}btn-ums{% endif %} btn-sm">
+                                                class="btn btn-ums btn-sm">
                                             {% if row.enrollment and row.enrollment.status == 'REJECTED' %}Tekrar Başvur{% else %}+ Ekle{% endif %}
                                         </button>
                                     </form>
@@ -339,6 +339,9 @@
                             <td colspan="5" class="text-center text-muted py-4">Eklenebilecek başka aktif dönem dersi bulunmamaktadır.</td>
                         </tr>
                     {% endfor %}
+                    <tr id="noCourseMatch" hidden>
+                        <td colspan="5" class="text-center text-muted py-4">Aramanıza uygun ders bulunamadı.</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
@@ -364,6 +367,7 @@
             });
 
             courseCount.textContent = count + " ders";
+            document.getElementById("noCourseMatch").hidden = count > 0 || !courseRows.length;
         });
     }
 </script>
