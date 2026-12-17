@@ -37,6 +37,11 @@ Python 3.10+ / Django tabanlı, rol bazlı yetkilendirme (RBAC), DAG tabanlı de
    python manage.py seed_data
    ```
 
+   İlk kurulumda 10 örnek dersin saatleri de yüklenir. SEC201 ve SEC202 çakışma kontrolünü denemek için aynı saattedir.
+   Daha önce örnek verileri yüklediyseniz, `python manage.py migrate` sonrasında yalnızca
+   `python manage.py seed_data --meetings-only` çalıştırın. Bu seçenek 2026-2027 Güz dönemindeki
+   saati olmayan örnek dersleri tamamlar. Mevcut saatleri, şifreleri, kayıtları ve notları değiştirmez.
+
 5. Geliştirme sunucusunu başlatın:
    ```bash
    python manage.py runserver

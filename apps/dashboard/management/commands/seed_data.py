@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
@@ -18,11 +18,55 @@ from apps.enrollment.models import Enrollment
 from apps.grades.models import Grade
 
 
+DEMO_TERM = '2026-2027 Güz'
+# SEC201 and SEC202 intentionally overlap for the registration demo.
+DEMO_MEETINGS = {
+    'CEN101': (1, 9, 'A101'),
+    'CEN201': (1, 13, 'A102'),
+    'CEN203': (2, 9, 'A103'),
+    'CEN205': (2, 13, 'A104'),
+    'CEN207': (3, 9, 'A101'),
+    'CEN209': (3, 13, 'A102'),
+    'FIZ101': (4, 9, 'B101'),
+    'MAT101': (4, 13, 'B102'),
+    'SEC201': (5, 9, 'B103'),
+    'SEC202': (5, 9, 'B104'),
+}
+
+
 class Command(BaseCommand):
     help = 'UMS (CEN317) için başlangıç verilerini oluşturur.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--meetings-only', action='store_true',
+            help='Sadece örnek derslerin eksik saatlerini ekler.',
+        )
+
+    def seed_meetings(self):
+        offerings = CourseOffering.objects.filter(
+            term__name=DEMO_TERM, course__department__code='CEN',
+            course__code__in=DEMO_MEETINGS,
+        ).select_related('course')
+        added = 0
+        for offering in offerings:
+            if offering.meetings.exists():
+                continue
+            day, hour, room = DEMO_MEETINGS[offering.course.code]
+            offering.meetings.create(
+                day=day, start_time=time(hour), end_time=time(hour + 2), room=room,
+            )
+            added += 1
+        self.stdout.write(f'Eklenen ders saati kaydı: {added}')
+        if not offerings:
+            self.stdout.write(self.style.WARNING('Örnek dönem veya dersler bulunamadı.'))
+
     @transaction.atomic
     def handle(self, *args, **options):
+        if options['meetings_only']:
+            self.seed_meetings()
+            return
+
         dept, _ = Department.objects.get_or_create(
             code='CEN',
             defaults={'name': 'Bilgisayar Mühendisliği', 'numeric_code': '555'},
@@ -41,7 +85,7 @@ class Command(BaseCommand):
         )
         now = get_current_time()
         active_term, _ = AcademicTerm.objects.get_or_create(
-            name='2026-2027 Güz',
+            name=DEMO_TERM,
             defaults={
                 'start_date': date(2026, 9, 21),
                 'end_date': date(2027, 1, 15),
@@ -179,6 +223,8 @@ class Command(BaseCommand):
                 },
             )
             active_offerings[code] = off_obj
+
+        self.seed_meetings()
 
         # Prerequisite: CEN201 requires CEN101 (min CC)
         CoursePrerequisite.objects.get_or_create(
