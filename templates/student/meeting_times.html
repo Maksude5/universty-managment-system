@@ -1,0 +1,6 @@
+{% for slot in row.offering.meetings.all %}
+    <div class="small text-muted">{{ slot }}{% if slot.room %} · {{ slot.room }}{% endif %}</div>
+{% endfor %}
+{% if row.conflict %}
+    <div class="small text-danger">{{ row.conflict.offering.course.code }} ile çakışıyor ({{ row.conflict }})</div>
+{% endif %}

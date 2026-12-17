@@ -102,12 +102,16 @@
             </div>
             {% if active_term %}
                 <div class="col-md text-md-end d-flex flex-wrap justify-content-md-end gap-2">
-                    <button type="submit" name="action" value="quick_open_registration" class="btn btn-outline-success btn-sm">
-                        Ders Seçimini Aç
-                    </button>
-                    <button type="submit" name="action" value="quick_open_approval" class="btn btn-primary btn-sm">
-                        Seçimi Bitir &amp; Onay Dönemini Aç
-                    </button>
+                    {% if active_term.registration_phase != 'REGISTRATION' %}
+                        <button type="submit" name="action" value="quick_open_registration" class="btn btn-outline-success btn-sm">
+                            Ders Seçimini Aç
+                        </button>
+                    {% endif %}
+                    {% if active_term.registration_phase != 'APPROVAL' %}
+                        <button type="submit" name="action" value="quick_open_approval" class="btn btn-primary btn-sm">
+                            Seçimi Bitir &amp; Onay Dönemini Aç
+                        </button>
+                    {% endif %}
                 </div>
             {% endif %}
         </form>

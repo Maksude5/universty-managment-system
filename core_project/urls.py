@@ -16,6 +16,7 @@ from apps.dashboard.views import (
     staff_dashboard_view,
     student_dashboard_view,
 )
+from apps.enrollment.timetable import student_timetable
 from apps.enrollment.views import (
     admin_enrollment_approvals_view,
     admin_student_enrollments_view,
@@ -38,6 +39,7 @@ urlpatterns = [
     path('dashboard/staff/', staff_dashboard_view, name='staff_dashboard'),
     path('dashboard/student/', student_dashboard_view, name='student_dashboard'),
     # Student routes
+    path('student/timetable/', student_timetable, name='student_timetable'),
     path('student/courses/', student_course_select_view, name='student_course_select'),
     path('student/my-courses/', student_my_courses_view, name='student_my_courses'),
     path(

@@ -71,6 +71,7 @@
                                 <div>
                                     <strong class="text-ums">{{ row.offering.course.code }}</strong>
                                     <span class="small ms-1">{{ row.offering.course.title }}</span>
+                                    {% include 'student/meeting_times.html' %}
                                     <div class="small text-muted">{{ row.offering.course.ects }} AKTS</div>
                                 </div>
                                 <span class="badge bg-warning text-dark">Onay Bekliyor</span>
@@ -195,6 +196,7 @@
                             <div>
                                 <strong class="text-ums">{{ row.offering.course.code }}</strong>
                                 <span class="small ms-1">{{ row.offering.course.title }}</span>
+                                {% include 'student/meeting_times.html' %}
                                 <div class="small text-muted">{{ row.offering.course.ects }} AKTS</div>
                             </div>
                             <div class="d-flex align-items-center gap-2">
@@ -273,6 +275,7 @@
                             <td>
                                 <span class="fw-bold text-ums">{{ row.offering.course.code }}</span>
                                 <span class="ms-1">{{ row.offering.course.title }}</span>
+                                {% include 'student/meeting_times.html' %}
                                 {% if row.offering.course.course_type == 'ELECTIVE' %}
                                     <span class="badge bg-light text-dark border ms-1">Seçmeli</span>
                                 {% endif %}
@@ -315,6 +318,8 @@
                                     <span class="text-muted small">Tamamlandı</span>
                                 {% elif row.missing_prerequisites %}
                                     <button type="button" class="btn btn-secondary btn-sm" disabled>Ön Koşul Sağlanmadı</button>
+                                {% elif row.conflict %}
+                                    <button type="button" class="btn btn-outline-danger btn-sm" disabled>Saat çakışması</button>
                                 {% elif row.offering.remaining_quota == 0 %}
                                     <button type="button" class="btn btn-secondary btn-sm" disabled>Kontenjan Dolu</button>
                                 {% else %}

@@ -9,7 +9,9 @@ from django.utils import timezone
 
 from apps.academics.models import Course, CourseOffering, CoursePrerequisite
 from apps.academics.time_service import get_current_time
+from apps.accounts.models import StudentProfile
 from apps.enrollment.models import Enrollment, TermRegistration
+from apps.enrollment.schedule import check_schedule
 from apps.grades.models import Grade
 from apps.grades.services import (
     LETTER_GRADE_POINTS,
@@ -153,6 +155,8 @@ class EnrollmentService:
     @staticmethod
     @transaction.atomic
     def _submit_enrollment_tx(student_profile, offering_id: int) -> Enrollment:
+        # Serialize submissions for different courses by the same student.
+        StudentProfile.objects.select_for_update().get(pk=student_profile.pk)
         try:
             offering = (
                 CourseOffering.objects.select_for_update()
@@ -198,6 +202,7 @@ class EnrollmentService:
             )
 
         EnrollmentService._check_prerequisites(student_profile, offering)
+        check_schedule(student_profile, offering.term, offering)
 
         # Enforce GPA-based maximum semester ECTS limit (35 ECTS; 45 ECTS if GPA >= 3.00).
         gpa = get_student_gpa(student_profile)
@@ -308,6 +313,7 @@ class EnrollmentService:
                 f"({policy['max_ects']} AKTS) aşıyor."
             )
 
+        check_schedule(student_profile, term)
         registration, _ = TermRegistration.objects.get_or_create(
             student=student_profile,
             term=term,
@@ -374,6 +380,7 @@ class EnrollmentService:
             .order_by('id')
         }
 
+        check_schedule(student_profile, term)
         for enr in pending_enrollments:
             offering = locked_offerings[enr.offering_id]
             EnrollmentService._check_prerequisites(student_profile, offering)
@@ -500,6 +507,7 @@ class EnrollmentService:
         if enrollment.status != Enrollment.Status.PENDING:
             raise ValidationError('Yalnızca beklemedeki (PENDING) başvurular onaylanabilir.')
         EnrollmentService._check_prerequisites(enrollment.student, offering)
+        check_schedule(enrollment.student, offering.term, offering)
 
         gpa = get_student_gpa(enrollment.student)
         max_ects = max_ects_for_gpa(gpa)
