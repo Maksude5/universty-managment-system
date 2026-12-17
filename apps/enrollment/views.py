@@ -12,6 +12,7 @@ from apps.accounts.decorators import role_required
 from apps.accounts.models import StudentProfile
 from apps.attendance.models import AttendanceRecord, AttendanceSession
 from apps.enrollment.models import Enrollment
+from apps.enrollment.schedule import find_conflict, selected_meetings
 from apps.enrollment.services import EnrollmentService, NO_RETAKE_LETTERS
 from apps.grades.models import FINAL_PASS_THRESHOLD, Grade, GradeChangeRequest
 from apps.grades.services import (
@@ -86,7 +87,7 @@ def student_course_select_view(request):
     base_offerings = (
         CourseOffering.objects.filter(term__is_active=True)
         .select_related('course', 'course__department', 'term', 'instructor__user')
-        .prefetch_related('course__prerequisite_rules__prerequisite_course')
+        .prefetch_related('course__prerequisite_rules__prerequisite_course', 'meetings')
         .order_by('course__code')
     )
     other_electives_qs = base_offerings.filter(
@@ -129,6 +130,7 @@ def student_course_select_view(request):
 
     ects_policy = get_student_ects_policy(student_profile, active_term)
 
+    selected_slots = selected_meetings(student_profile, active_term) if active_term else []
     selected_rows = []
     available_rows = []
     for off in offerings + extra_selected_offerings:
@@ -160,6 +162,7 @@ def student_course_select_view(request):
             'offering': off,
             'prerequisites': prereq_rules,
             'missing_prerequisites': missing_prerequisites,
+            'conflict': find_conflict(off.meetings.all(), selected_slots),
             'enrollment': enr,
             'can_drop': bool(
                 enr
@@ -370,6 +373,12 @@ def admin_enrollment_approvals_view(request):
             active_term = AcademicTerm.objects.filter(is_active=True).first()
             if not active_term:
                 messages.error(request, 'Önce aktif bir akademik dönem seçmelisiniz.')
+                return redirect('admin_enrollment_approvals')
+
+            phase = active_term.registration_phase
+            if (action == 'quick_open_registration' and phase == 'REGISTRATION') or (
+                action == 'quick_open_approval' and phase == 'APPROVAL'
+            ):
                 return redirect('admin_enrollment_approvals')
 
             now = get_current_time()

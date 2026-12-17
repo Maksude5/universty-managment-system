@@ -326,3 +326,39 @@ class CourseOffering(models.Model):
 
     def __str__(self) -> str:
         return f"{self.course.code} - {self.course.title} ({self.term.name})"
+
+
+class CourseMeeting(models.Model):
+    class Day(models.IntegerChoices):
+        MON = 1, 'Pazartesi'
+        TUE = 2, 'Salı'
+        WED = 3, 'Çarşamba'
+        THU = 4, 'Perşembe'
+        FRI = 5, 'Cuma'
+        SAT = 6, 'Cumartesi'
+        SUN = 7, 'Pazar'
+
+    offering = models.ForeignKey(CourseOffering, on_delete=models.CASCADE, related_name='meetings')
+    day = models.PositiveSmallIntegerField(choices=Day.choices, verbose_name='Gün')
+    start_time = models.TimeField(verbose_name='Başlangıç')
+    end_time = models.TimeField(verbose_name='Bitiş')
+    room = models.CharField(max_length=80, blank=True, verbose_name='Derslik')
+
+    class Meta:
+        verbose_name = 'Haftalık ders saati'
+        verbose_name_plural = 'Haftalık ders saatleri'
+        ordering = ['day', 'start_time', 'pk']
+        constraints = [
+            models.CheckConstraint(condition=models.Q(day__range=(1, 7)), name='meeting_weekday_valid'),
+            models.CheckConstraint(
+                condition=models.Q(end_time__gt=models.F('start_time')),
+                name='meeting_end_after_start',
+                violation_error_message='Bitiş saati başlangıçtan sonra olmalıdır.',
+            ),
+            models.UniqueConstraint(
+                fields=['offering', 'day', 'start_time'], name='unique_offering_meeting_start',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.get_day_display()} {self.start_time:%H:%M} – {self.end_time:%H:%M}'

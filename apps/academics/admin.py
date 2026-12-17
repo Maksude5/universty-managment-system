@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 
-from .models import AcademicTerm, Course, CourseOffering, CoursePrerequisite, Department
+from .models import AcademicTerm, Course, CourseMeeting, CourseOffering, CoursePrerequisite, Department
 
 
 @admin.register(Department)
@@ -63,8 +63,14 @@ class CoursePrerequisiteAdmin(admin.ModelAdmin):
     search_fields = ('course__code', 'prerequisite_course__code')
 
 
+class CourseMeetingInline(admin.TabularInline):
+    model = CourseMeeting
+    extra = 1
+
+
 @admin.register(CourseOffering)
 class CourseOfferingAdmin(admin.ModelAdmin):
+    inlines = [CourseMeetingInline]
     list_display = (
         'course',
         'term',

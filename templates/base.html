@@ -72,6 +72,10 @@
                                 <a class="nav-link {% if request.resolver_match.url_name == 'student_my_courses' %}active fw-semibold{% endif %}"
                                    href="{% url 'student_my_courses' %}">Derslerim</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link {% if request.resolver_match.url_name == 'student_timetable' %}active fw-semibold{% endif %}"
+                                   href="{% url 'student_timetable' %}">Ders Programım</a>
+                            </li>
                         {% endif %}
                         {% if user.is_academic %}
                             <li class="nav-item">

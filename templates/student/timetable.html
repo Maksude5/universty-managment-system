@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}Ders Programım - UMS{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h4 text-ums fw-bold mb-1">Haftalık Ders Programım</h1>
+        {% if term %}<p class="text-muted mb-0">{{ term.name }} · Onaylı dersler</p>{% endif %}
+    </div>
+    <a class="btn btn-outline-success btn-sm" href="{% url 'student_my_courses' %}">Derslerim</a>
+</div>
+{% if not term %}
+    <p class="alert alert-info">Aktif dönem bulunmuyor.</p>
+{% elif not schedule and not unscheduled %}
+    <p class="alert alert-info">Bu dönem için henüz onaylanmış dersiniz yok.</p>
+{% endif %}
+{% if schedule %}
+<style>
+    .plan {--ink:#163e31; --line:#d8e3dd; color:#20392f; margin-bottom:1.5rem}
+    .plan .tools {display:flex; gap:14px; align-items:center; margin:0 0 14px; font-size:.9rem}
+    .plan .summary {margin-right:auto; color:#476456}
+    .plan .summary b {color:var(--ink)}
+    .plan .mode {cursor:pointer; font-weight:600; color:#236348; display:none}
+    .plan input {accent-color:#236348}
+    .plan .sheet {background:white; border:1px solid var(--line); border-radius:14px;
+                  box-shadow:0 5px 18px #14332509; overflow:hidden}
+    .plan h2, .plan .axis {font-size:.96rem; font-weight:600; background:#194535; color:white;
+                           margin:0; padding:16px; line-height:1.5}
+    .plan h2.current {box-shadow:inset 0 -3px #e4ba70; background:#255d49}
+    .plan .today {font-size:.74rem; font-weight:500; color:#ffe1a3; margin-left:6px}
+    .plan .times, .plan .free, .plan .no-lessons {display:none}
+    .plan .period {padding:18px 16px; border-top:1px solid var(--line)}
+    .plan article {overflow-wrap:anywhere; line-height:1.35}
+    .plan article + article {margin-top:1rem}
+    .plan .code {font-size:.79rem; letter-spacing:.065em; color:#27704e; font-weight:750}
+    .plan .subject {font-weight:650; margin:.3rem 0 .52rem; color:#182f27; font-size:1.02rem}
+    .plan .teacher {font-size:.82rem; color:#5a6d64}
+    .plan .room {font-size:.83rem; font-weight:600; margin-top:.75rem; display:flex; align-items:center; gap:5px}
+    .plan .time {font-variant-numeric:tabular-nums; color:#244e3d; font-weight:650}
+    .plan .inline-time {float:right; font-size:.85rem}
+    @media (min-width: 992px) {
+        .plan .mode {display:block}
+        .plan:not(:has(input:checked)) .sheet {
+            display:grid; grid-template-columns:108px repeat({{ schedule|length }},minmax(0,1fr));
+            grid-template-rows:auto repeat({{ rows|length }},auto)
+        }
+        .plan:not(:has(input:checked)) .sheet > * {
+            display:grid; grid-row:1 / -1; grid-template-rows:subgrid
+        }
+        .plan:not(:has(input:checked)) .free {display:grid; place-items:center; color:#abbfb5}
+        .plan:not(:has(input:checked)) .inline-time {display:none}
+        .plan:not(:has(input:checked)) .period {border-left:1px solid var(--line); padding:22px 14px}
+        .plan:not(:has(input:checked)) h2 {border-left:1px solid #ffffff26; padding-inline:14px}
+        .plan .times .period.time {background:#f5f8f6; border-left:0; font-size:1rem}
+        .plan .times .time span {display:block; font-weight:450; font-size:.9rem; margin-top:3px}
+        .plan:not(:has(input:checked)) .period.gap {background:#f4f7f5; padding:10px 4px;
+            font-size:.78rem; color:#536b60; text-align:center; font-weight:500}
+        .plan:not(:has(input:checked)) .period.gap.free {background:repeating-linear-gradient(135deg,#f6f9f7 0 6px,#edf3ef 6px 7px)}
+    }
+</style>
+<div class="plan">
+    <div class="tools">
+        <span class="summary"><b>{{ course_count }} ders</b> &nbsp;·&nbsp; {{ day_count }} gün</span>
+        <label class="mode"><input type="checkbox"> Liste olarak göster</label>
+    </div>
+    <div class="sheet">
+        <div class="times" aria-hidden="true">
+            <div class="axis">Saat</div>
+            {% for start, end, gap in rows %}
+                <div class="period time{% if gap %} gap{% endif %}">
+                    {% if gap %}{{ start|time:"H:i" }} – {{ end|time:"H:i" }}{% else %}
+                        {{ start|time:"H:i" }}<span>– {{ end|time:"H:i" }}</span>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+        {% for day, slots, count in schedule %}
+            <section{% if not count %} class="no-lessons"{% endif %}>
+                <h2{% if forloop.counter == today %} class="current"{% endif %}>{{ day }}{% if forloop.counter == today %}<span class="today">Bugün</span>{% endif %}</h2>
+                {% for meetings, gap in slots %}
+                    <div class="period{% if not meetings %} free{% endif %}{% if gap %} gap{% endif %}">
+                        {% for meeting in meetings %}
+                            <article>
+                                <div class="inline-time time">{{ meeting.start_time|time:"H:i" }} – {{ meeting.end_time|time:"H:i" }}</div>
+                                <div class="code">{{ meeting.offering.course.code }}</div>
+                                <div class="subject">{{ meeting.offering.course.title }}</div>
+                                <div class="teacher">{{ meeting.offering.instructor }}</div>
+                                <div class="room">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+                                    {{ meeting.room|default:"Derslik belirtilmedi" }}
+                                </div>
+                            </article>
+                        {% empty %}{% if not gap %}—{% endif %}{% endfor %}
+                    </div>
+                {% endfor %}
+            </section>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% if unscheduled %}
+    <section class="card border-0 shadow-sm p-3">
+        <h2 class="fs-6 fw-semibold text-ums">Saati henüz belirlenmeyen dersler</h2>
+        <ul class="mb-0">
+            {% for course in unscheduled %}
+                <li>{{ course.code }} · {{ course.title }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+{% endif %}
+{% endblock %}
