@@ -1,60 +1,36 @@
 {% extends 'base.html' %}
-
 {% block title %}Verdiğim Dersler - UMS{% endblock %}
-
 {% block content %}
-<div class="mb-3">
-    <h4 class="text-ums fw-bold mb-1">Verdiğim Dersler</h4>
-    <p class="text-muted mb-0">
-        {{ staff_profile }} ({{ staff_profile.department.code }})
-    </p>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div><h4 class="text-ums fw-bold mb-1">Verdiğim Dersler</h4><p class="text-muted mb-0">{{ staff_profile }} · {{ staff_profile.department.name|default:staff_profile.department.code }}</p></div>
+    <a href="{% url 'staff_dashboard' %}" class="btn btn-outline-success btn-sm">Genel Bakış</a>
 </div>
-
-<div class="card shadow-sm border-0">
-    <div class="card-header card-header-ums fw-semibold">
-        Atanan Dersler
-    </div>
-    <div class="table-responsive bg-white">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Ders Kodu</th>
-                    <th>Ders Adı</th>
-                    <th>Dönem</th>
-                    <th>Kayıtlı / Kontenjan</th>
-                    <th>İşlemler</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for off in offerings %}
-                    <tr>
-                        <td class="fw-bold text-ums">{{ off.course.code }}</td>
-                        <td>{{ off.course.title }}</td>
-                        <td>
-                            {{ off.term.name }}
-                            {% if off.term.is_active %}
-                                <span class="badge bg-success ms-1">Aktif</span>
-                            {% else %}
-                                <span class="badge bg-secondary ms-1">Pasif</span>
-                            {% endif %}
-                        </td>
-                        <td>{{ off.approved_count }} / {{ off.quota }}</td>
-                        <td>
-                            {% if off.term.is_active %}
-                                <a href="{% url 'staff_grade_entry' off.id %}" class="btn btn-ums btn-sm me-1">Not Girişi</a>
-                                <a href="{% url 'staff_attendance_entry' off.id %}" class="btn btn-outline-success btn-sm">Yoklama</a>
-                            {% else %}
-                                <span class="text-muted">Düzenleme kapalı</span>
-                            {% endif %}
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr>
-                        <td colspan="5" class="text-center text-muted py-4">Size atanmış ders bulunmamaktadır.</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">Toplam ders</div><div class="fs-3 fw-bold text-ums">{{ offerings|length }}</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">Aktif dönem dersi</div><div class="fs-3 fw-bold text-ums">{{ active_count }}</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">Onaylı öğrenci kaydı</div><div class="fs-3 fw-bold text-ums">{{ approved_total }}</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="small text-muted">Yoklama oturumu</div><div class="fs-3 fw-bold text-ums">{{ session_total }}</div></div></div></div>
+</div>
+<div class="row row-cols-1 row-cols-xl-2 g-4">
+{% for off in offerings %}
+    <div class="col"><article class="card h-100">
+        <div class="card-header {% if off.term.is_active %}card-header-ums{% else %}bg-light{% endif %} d-flex justify-content-between align-items-start gap-2">
+            <div><div class="fw-bold">{{ off.course.code }} <span class="fw-normal">· {{ off.course.title }}</span></div><div class="small {% if off.term.is_active %}text-white-50{% else %}text-muted{% endif %}">{{ off.course.department.name }}</div></div>
+            <span class="badge {% if off.term.is_active %}bg-light text-dark{% else %}bg-secondary{% endif %}">{{ off.term.name }}</span>
+        </div>
+        <div class="card-body d-flex flex-column">
+            <div class="row g-2 mb-3">
+                <div class="col-6"><div class="border rounded p-2 h-100 bg-light"><div class="small text-muted">Kredi / AKTS</div><strong class="text-ums">{{ off.course.credits }} / {{ off.course.ects }}</strong></div></div>
+                <div class="col-6"><div class="border rounded p-2 h-100 bg-light"><div class="small text-muted">Kayıt / Kontenjan</div><strong class="text-ums">{{ off.approved_students }} onaylı</strong><div class="small text-muted">{{ off.pending_students }} bekliyor · {{ off.quota }} kapasite</div></div></div>
+                <div class="col-6"><div class="border rounded p-2 h-100 bg-light"><div class="small text-muted">Sınav ağırlığı</div><strong>Vize %{{ off.midterm_weight }} · Final %{{ off.final_weight }}</strong></div></div>
+                <div class="col-6"><div class="border rounded p-2 h-100 bg-light"><div class="small text-muted">Yoklama</div><strong>{{ off.session_total }} oturum</strong></div></div>
+            </div>
+            <div class="small text-muted mb-3"><strong class="text-ums">Ders saatleri:</strong> {% for meeting in off.meetings.all %}{{ meeting.get_day_display }} {{ meeting.start_time|time:"H:i" }}–{{ meeting.end_time|time:"H:i" }}{% if meeting.room %} · {{ meeting.room }}{% endif %}{% if not forloop.last %}<br>{% endif %}{% empty %}Henüz saat tanımlanmamış.{% endfor %}</div>
+            <div class="d-flex flex-wrap gap-2 mt-auto">{% if off.term.is_active %}<a href="{% url 'staff_grade_entry' off.id %}" class="btn btn-ums btn-sm">Not Girişi</a><a href="{% url 'staff_attendance_entry' off.id %}" class="btn btn-outline-success btn-sm">Yoklama Yönetimi</a>{% else %}<span class="badge bg-secondary">Geçmiş dönem · düzenleme kapalı</span>{% endif %}</div>
+        </div>
+    </article></div>
+{% empty %}
+    <div class="col-12"><div class="card"><div class="card-body text-center text-muted py-5"><h5 class="text-ums fw-bold">Henüz ders atanmamış</h5><p class="mb-0">Size atanan dersler burada dönem ve ders ayrıntılarıyla görüntülenir.</p></div></div></div>
+{% endfor %}
 </div>
 {% endblock %}

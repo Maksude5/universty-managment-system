@@ -3,63 +3,36 @@
 {% block title %}Akademisyen Genel Bakış - UMS{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <div>
-        <h4 class="text-ums fw-bold mb-1">Akademisyen Genel Bakış</h4>
-        <p class="text-muted mb-0">
-            {{ request.user.staff_profile }}
-            {% if active_term %}| Aktif dönem: {{ active_term.name }}{% else %}| Aktif dönem yok{% endif %}
-        </p>
+<style>
+    .staff-strip { background: #f6f9f7; border-left: 4px solid var(--ums-primary); border-radius: .4rem; padding: .55rem .75rem; }
+    .staff-avatar { width: 72px; min-width: 72px; height: 72px; border: 1px solid #d2e0d8; border-radius: .5rem; background: linear-gradient(145deg,#e9f2ed,#d8e8df); color: var(--ums-primary); display:flex; align-items:center; justify-content:center; font-size:1.25rem; font-weight:700; }
+    .staff-active-courses { font-size: .9rem; }
+    .staff-active-courses th,.staff-active-courses td { padding-left: 1.1rem; padding-right: .75rem; }
+    .staff-active-courses tbody td { padding-top:.45rem; padding-bottom:.45rem; }
+</style>
+<div class="container px-0">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div><h4 class="text-ums fw-bold mb-1">Akademisyen Paneli</h4><p class="text-muted mb-0">{{ request.user.staff_profile }} {% if active_term %}| Aktif dönem: {{ active_term.name }}{% else %}| Aktif dönem yok{% endif %}</p></div>
+        <a href="{% url 'staff_course_list' %}" class="btn btn-ums btn-sm">Tüm Derslerim</a>
     </div>
-    <a href="{% url 'staff_course_list' %}" class="btn btn-ums btn-sm">Derslerime Git</a>
-</div>
-
-<div class="row g-3 mb-4">
-    <div class="col-sm-4">
-        <div class="card shadow-sm border-0 h-100"><div class="card-body">
-            <div class="small text-muted mb-2">Aktif Dönem Derslerim</div>
-            <div class="fs-2 fw-bold text-ums">{{ offering_count }}</div>
-        </div></div>
-    </div>
-    <div class="col-sm-4">
-        <div class="card shadow-sm border-0 h-100"><div class="card-body">
-            <div class="small text-muted mb-2">Onaylı Öğrenci Kaydı</div>
-            <div class="fs-2 fw-bold text-ums">{{ approved_count }}</div>
-        </div></div>
-    </div>
-    <div class="col-sm-4">
-        <div class="card shadow-sm border-0 h-100"><div class="card-body">
-            <div class="small text-muted mb-2">Kaydedilen Yoklama Oturumu</div>
-            <div class="fs-2 fw-bold text-ums">{{ session_count }}</div>
-        </div></div>
-    </div>
-</div>
-
-<div class="card shadow-sm border-0">
-    <div class="card-header card-header-ums fw-semibold">Aktif Dönem Derslerim</div>
-    <div class="table-responsive bg-white">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr><th>Ders</th><th>Onaylı / Kontenjan</th><th>Yoklama Oturumu</th><th>İşlemler</th></tr>
-            </thead>
-            <tbody>
-                {% for offering in offerings %}
-                    <tr>
-                        <td><strong class="text-ums">{{ offering.course.code }}</strong><br>{{ offering.course.title }}</td>
-                        <td>{{ offering.approved_students }} / {{ offering.quota }}</td>
-                        <td>{{ offering.session_total }}</td>
-                        <td class="text-nowrap">
-                            <a href="{% url 'staff_grade_entry' offering.id %}" class="btn btn-ums btn-sm me-1">Notlar</a>
-                            <a href="{% url 'staff_attendance_entry' offering.id %}" class="btn btn-outline-success btn-sm">Yoklama</a>
-                        </td>
-                    </tr>
-                {% empty %}
-                    <tr><td colspan="4" class="text-center text-muted py-4">
-                        {% if active_term %}Aktif dönemde size atanmış ders bulunmuyor.{% else %}Derslerinizi görmek için önce bir aktif dönem seçilmelidir.{% endif %}
-                    </td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="row g-3 align-items-start">
+        <div class="col-lg-5 col-xl-4">
+            <div class="card"><div class="card-body p-3">
+                <div class="d-flex gap-3 align-items-center mb-3"><div class="staff-avatar">{{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}</div><div class="staff-strip flex-grow-1"><div class="small text-muted fw-semibold">AKADEMİSYEN</div><div class="fw-bold">{{ request.user.get_full_name|default:request.user.username }}</div>{% if request.user.email %}<div class="small text-muted">{{ request.user.email }}</div>{% endif %}</div></div>
+                <div class="staff-strip mb-2"><div class="small text-muted">Aktif dönem</div><strong class="text-ums">{{ active_term.name|default:"Seçilmedi" }}</strong></div>
+                <div class="staff-strip mb-2"><div class="small text-muted">Akademik birim</div><strong>{{ request.user.staff_profile.department.name|default:"Belirtilmedi" }}</strong></div>
+                <div class="staff-strip mb-3"><div class="small text-muted">Bekleyen not değişikliği taleplerim</div><strong class="fs-4 text-ums">{{ pending_change_requests_count }}</strong></div>
+                <div class="d-grid gap-2"><a href="{% url 'staff_course_list' %}" class="btn btn-ums btn-sm">Verdiğim Dersler</a>{% if offerings %}{% with first_offering=offerings|first %}<a href="{% url 'staff_grade_entry' first_offering.id %}" class="btn btn-outline-success btn-sm">Not Girişine Git</a><a href="{% url 'staff_attendance_entry' first_offering.id %}" class="btn btn-outline-success btn-sm">Yoklama Girişine Git</a>{% endwith %}{% endif %}</div>
+            </div></div>
+        </div>
+        <div class="col-lg-7 col-xl-8">
+            <div class="staff-strip d-flex flex-wrap gap-4 small mb-3"><span>Aktif dönem dersi: <strong class="text-ums">{{ offering_count }}</strong></span><span>Onaylı öğrenci kaydı: <strong class="text-ums">{{ approved_count }}</strong></span><span>Yoklama oturumu: <strong class="text-ums">{{ session_count }}</strong></span></div>
+            <div class="card overflow-hidden"><div class="card-header card-header-ums fw-semibold d-flex justify-content-between"><span>Aktif Dönem Derslerim</span><span class="badge bg-light text-dark">{{ offering_count }} ders</span></div>
+                <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0 staff-active-courses"><thead class="table-light"><tr><th>Ders</th><th>Onaylı / Kontenjan</th><th>Yoklama</th></tr></thead><tbody>
+                {% for offering in offerings %}<tr><td><strong class="text-ums">{{ offering.course.code }}</strong><br><span class="small">{{ offering.course.title }}</span></td><td>{{ offering.approved_students }} / {{ offering.quota }}</td><td>{{ offering.session_total }}</td></tr>{% empty %}<tr><td colspan="3" class="text-center text-muted py-4">{% if active_term %}Aktif dönemde size atanmış ders bulunmuyor.{% else %}Derslerinizi görmek için önce bir aktif dönem seçilmelidir.{% endif %}</td></tr>{% endfor %}
+                </tbody></table></div>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}

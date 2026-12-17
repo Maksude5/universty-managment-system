@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Count, Q
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -34,7 +35,22 @@ def staff_course_list_view(request):
     offerings = (
         CourseOffering.objects.filter(instructor=staff_profile)
         .select_related('course', 'term', 'course__department')
+        .prefetch_related('meetings')
+        .annotate(
+            approved_students=Count('enrollments', filter=Q(enrollments__status=Enrollment.Status.APPROVED), distinct=True),
+            pending_students=Count('enrollments', filter=Q(enrollments__status=Enrollment.Status.PENDING), distinct=True),
+            session_total=Count('sessions', distinct=True),
+        )
         .order_by('-term__is_active', 'course__code')
+    )
+    summary = offerings.aggregate(
+        active_count=Count('id', filter=Q(term__is_active=True), distinct=True),
+        approved_total=Count(
+            'enrollments',
+            filter=Q(term__is_active=True, enrollments__status=Enrollment.Status.APPROVED),
+            distinct=True,
+        ),
+        session_total=Count('sessions', filter=Q(term__is_active=True), distinct=True),
     )
     return render(
         request,
@@ -42,6 +58,7 @@ def staff_course_list_view(request):
         {
             'staff_profile': staff_profile,
             'offerings': offerings,
+            **summary,
         },
     )
 
@@ -50,6 +67,7 @@ def staff_course_list_view(request):
 @transaction.atomic
 def staff_grade_entry_view(request, offering_id: int):
     staff_profile = request.user.staff_profile
+    staff_offerings = CourseOffering.objects.filter(instructor=staff_profile, term__is_active=True).select_related('course', 'term').order_by('course__code')
     offering = get_object_or_404(
         CourseOffering.objects.select_related('course', 'term', 'instructor'),
         id=offering_id,
@@ -315,6 +333,7 @@ def staff_grade_entry_view(request, offering_id: int):
         'staff/grade_entry.html',
         {
             'offering': offering,
+            'staff_offerings': staff_offerings,
             'student_rows': student_rows,
             'gate': gate,
             'offering_requests': offering_requests,

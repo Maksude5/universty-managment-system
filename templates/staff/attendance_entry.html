@@ -8,7 +8,18 @@
         <h4 class="text-ums fw-bold mb-1">Yoklama Girişi: {{ offering.course.code }} - {{ offering.course.title }}</h4>
         <p class="text-muted mb-0">{{ offering.term.name }}</p>
     </div>
-    <a href="{% url 'staff_course_list' %}" class="btn btn-outline-secondary btn-sm">Derslere Dön</a>
+    {% if staff_offerings|length > 1 %}
+        <div class="d-flex align-items-center gap-2">
+            <label for="attendanceCourseSelect" class="small fw-semibold text-ums mb-0">Ders:</label>
+            <select id="attendanceCourseSelect" class="form-select form-select-sm" style="min-width: 220px;" onchange="if (this.value) window.location.href=this.value">
+                {% for item in staff_offerings %}
+                    <option value="{% url 'staff_attendance_entry' item.id %}" {% if item.id == offering.id %}selected{% endif %}>{{ item.course.code }} · {{ item.course.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    {% else %}
+        <a href="{% url 'staff_course_list' %}" class="btn btn-outline-secondary btn-sm">Derslere Dön</a>
+    {% endif %}
 </div>
 
 <div class="row g-3">

@@ -5,14 +5,20 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
     <div>
-        <h4 class="text-ums fw-bold mb-1">Not Girişi: {{ offering.course.code }} - {{ offering.course.title }}</h4>
-        <p class="text-muted mb-0">
-            {{ offering.term.name }} |
-            Vize <strong>%{{ offering.midterm_weight }}</strong> · Final <strong>%{{ offering.final_weight }}</strong> ·
-            Final Barajı: <strong>{{ final_pass_threshold }}</strong> ·
-            Devamsızlık Sınırı: <strong>%{{ absence_fail_percent }}</strong>
-        </p>
+        <h4 class="text-ums fw-bold mb-1">Not Girişi</h4>
+        <p class="text-muted mb-0"><strong>{{ offering.course.code }} · {{ offering.course.title }}</strong> · {{ offering.term.name }}</p>
     </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <label for="gradeCourseSelect" class="small fw-semibold text-ums mb-0">Ders seç:</label>
+        <select id="gradeCourseSelect" class="form-select form-select-sm" style="min-width: 220px; max-width: 100%;" onchange="if (this.value) window.location.href=this.value">
+            {% for item in staff_offerings %}
+                <option value="{% url 'staff_grade_entry' item.id %}" {% if item.id == offering.id %}selected{% endif %}>{{ item.course.code }} · {{ item.course.title }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <p class="text-muted small mb-0">Vize <strong>%{{ offering.midterm_weight }}</strong> · Final <strong>%{{ offering.final_weight }}</strong> · Final barajı <strong>{{ final_pass_threshold }}</strong> · Devamsızlık sınırı <strong>%{{ absence_fail_percent }}</strong></p>
     <div class="d-flex flex-wrap gap-2">
         {% if student_rows %}
             <form method="post" class="d-inline" onsubmit="return confirm('Tüm öğrencilerin vize notları (Girmedi dahil) onaylanıp kilitlenecek ve final girişi açılacaktır. Devam edilsin mi?');">

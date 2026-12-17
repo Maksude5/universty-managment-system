@@ -96,6 +96,7 @@ def student_dashboard_view(request):
             category=Announcement.Category.GENERAL,
         )
         .filter(Q(department__isnull=True) | Q(department=student_department))
+        .filter(course__isnull=True, target_student__isnull=True)
         .order_by('-created_at')[:10]
     )
     course_announcements = list(
@@ -104,6 +105,8 @@ def student_dashboard_view(request):
             category=Announcement.Category.COURSE,
             course_id__in=active_course_ids,
         )
+        .filter(target_student__isnull=True)
+        .filter(Q(department__isnull=True) | Q(department=student_department))
         .select_related('course')
         .order_by('-created_at')[:10]
     ) if active_course_ids else []
@@ -112,6 +115,8 @@ def student_dashboard_view(request):
             is_active=True,
             category=Announcement.Category.PERSONAL,
             target_student=student_profile,
+            course__isnull=True,
+            department__isnull=True,
         ).order_by('-created_at')[:10]
     )
 

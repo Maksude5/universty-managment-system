@@ -14,6 +14,7 @@ from apps.enrollment.models import Enrollment
 @role_required(['ACADEMIC'])
 def staff_attendance_entry_view(request, offering_id: int):
     staff_profile = request.user.staff_profile
+    staff_offerings = CourseOffering.objects.filter(instructor=staff_profile, term__is_active=True).select_related('course', 'term').order_by('course__code')
     offering = get_object_or_404(
         CourseOffering.objects.select_related('course', 'term', 'instructor'),
         id=offering_id,
@@ -108,6 +109,7 @@ def staff_attendance_entry_view(request, offering_id: int):
         'staff/attendance_entry.html',
         {
             'offering': offering,
+            'staff_offerings': staff_offerings,
             'student_rows': student_rows,
             'existing_sessions': existing_sessions,
             'default_sequence': default_sequence,

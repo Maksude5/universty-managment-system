@@ -11,6 +11,8 @@
             --ums-primary-dark: #143325;
             --ums-accent: #2d6a4f;
             --ums-bg: #f4f7f5;
+            --ums-surface: #ffffff;
+            --ums-border: #dfe7e2;
         }
         body {
             background-color: var(--ums-bg);
@@ -42,12 +44,55 @@
             background-color: var(--ums-accent);
             color: #ffffff;
         }
+        body[data-role="admin"] .card,
+        body[data-role="academic"] .card {
+            border: 1px solid var(--ums-border) !important;
+            border-radius: .75rem;
+            box-shadow: 0 .2rem .75rem rgba(20, 51, 37, .07) !important;
+            overflow: hidden;
+        }
+        body[data-role="admin"] .card-header.bg-light,
+        body[data-role="academic"] .card-header.bg-light {
+            background-color: #e9f2ed !important;
+            color: var(--ums-primary) !important;
+            border-bottom: 1px solid var(--ums-border);
+        }
+        body[data-role="admin"] .btn,
+        body[data-role="academic"] .btn { border-radius: .45rem; font-weight: 600; }
+        body[data-role="admin"] .form-control,
+        body[data-role="admin"] .form-select,
+        body[data-role="academic"] .form-control,
+        body[data-role="academic"] .form-select {
+            border-color: var(--ums-border);
+            border-radius: .5rem;
+        }
+        body[data-role="admin"] .form-control:focus,
+        body[data-role="admin"] .form-select:focus,
+        body[data-role="academic"] .form-control:focus,
+        body[data-role="academic"] .form-select:focus {
+            border-color: var(--ums-accent);
+            box-shadow: 0 0 0 .2rem rgba(45, 106, 79, .15);
+        }
+        body[data-role="admin"] .table,
+        body[data-role="academic"] .table {
+            --bs-table-hover-bg: #f1f7f3;
+            --bs-table-border-color: #e5ece7;
+        }
+        body[data-role="admin"] .table thead th,
+        body[data-role="academic"] .table thead th {
+            color: var(--ums-primary);
+            font-size: .82rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .025em;
+            white-space: nowrap;
+        }
         main {
             flex: 1;
         }
     </style>
 </head>
-<body>
+<body data-role="{% if user.is_admin_role %}admin{% elif user.is_academic %}academic{% elif user.is_student %}student{% endif %}">
     <nav class="navbar navbar-expand-lg navbar-dark navbar-ums shadow-sm">
         <div class="container">
             <a class="navbar-brand fw-bold" href="{% url 'home' %}">
