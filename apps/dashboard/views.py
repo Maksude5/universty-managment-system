@@ -3,6 +3,7 @@ from django.shortcuts import redirect, render
 
 from apps.academics.models import AcademicTerm, CourseOffering
 from apps.accounts.decorators import get_dashboard_url_for_user, role_required
+from apps.accounts.models import User
 from apps.dashboard.models import Announcement
 from apps.enrollment.models import Enrollment
 from apps.grades.models import GradeChangeRequest
@@ -133,9 +134,18 @@ def student_dashboard_view(request):
         else student_profile.user.username[:2].upper()
     )
 
+    department_admin = (
+        User.objects.filter(role=User.Role.ADMIN, department=student_department, is_active=True)
+        .order_by('id')
+        .first()
+        if student_department
+        else None
+    )
+
     context = {
         'student_profile': student_profile,
         'student_department': student_department,
+        'department_admin': department_admin,
         'student_initials': initials,
         'active_term': active_term,
         'ects_policy': ects_policy,

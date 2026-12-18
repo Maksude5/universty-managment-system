@@ -664,3 +664,64 @@ class EctsCreditLimitAndUniversityRulesTests(TestCase):
             self.client.get(f'/admin-panel/approvals/student/{eee_student.id}/').status_code,
             403,
         )
+
+    def test_student_number_and_email_login_with_department_verification(self):
+        self.dept.numeric_code = '555'
+        self.dept.save(update_fields=['numeric_code'])
+        eee_dept = Department.objects.create(
+            code='EEE', numeric_code='556', name='Elektrik-Elektronik Mühendisliği'
+        )
+        eee_course = Course.objects.create(
+            department=eee_dept,
+            code='EEE101',
+            title='Devre Analizi I',
+            course_type=Course.CourseType.REQUIRED,
+            credits=4,
+            ects=6,
+        )
+        CourseOffering.objects.create(
+            course=eee_course, term=self.active_term, instructor=self.staff, quota=30
+        )
+
+        # Create EEE student with intentional wrong department (CEN) to verify auto-sync on login
+        eee_user = User.objects.create_user(
+            username='ogr_eee_t',
+            email='2023556001@ums.edu.tr',
+            password='Test1234!',
+            role=User.Role.STUDENT,
+        )
+        eee_profile = StudentProfile.objects.create(
+            user=eee_user, department=self.dept, student_number='2023556001'
+        )
+
+        # Login by student number -> succeeds and auto-syncs department to EEE (556)
+        resp = self.client.post('/login/', {'username': '2023556001', 'password': 'Test1234!'})
+        self.assertEqual(resp.status_code, 302)
+        eee_profile.refresh_from_db()
+        self.assertEqual(eee_profile.department, eee_dept)
+
+        # Course selection immediately opens EEE catalog (EEE101), not CEN required courses
+        courses_html = self.client.get('/student/courses/').content.decode()
+        self.assertIn('EEE101', courses_html)
+        self.assertNotIn(self.active_offerings[0].course.code, courses_html)
+        self.client.post('/logout/')
+
+        # Login by university email (<student_number>@ums.edu.tr) -> succeeds
+        resp = self.client.post('/login/', {'username': '2023556001@ums.edu.tr', 'password': 'Test1234!'})
+        self.assertEqual(resp.status_code, 302)
+        self.client.post('/logout/')
+
+        # Student with unregistered department code (999) is blocked from logging in
+        bad_user = User.objects.create_user(
+            username='bad_dept_stu',
+            email='2023999001@ums.edu.tr',
+            password='Test1234!',
+            role=User.Role.STUDENT,
+        )
+        StudentProfile.objects.create(
+            user=bad_user, department=self.dept, student_number='2023999001'
+        )
+        bad_resp = self.client.post('/login/', {'username': '2023999001', 'password': 'Test1234!'})
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertIn('999', bad_resp.content.decode())
+        self.assertFalse(bad_resp.wsgi_request.user.is_authenticated)

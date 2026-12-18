@@ -19,11 +19,24 @@ class Department(models.Model):
         help_text='Öğrenci numarasındaki bölüm kodu (Örn: 2023555064 için 555)',
     )
     name = models.CharField(max_length=120, verbose_name='Bölüm Adı')
+    faculty_name = models.CharField(
+        max_length=120,
+        default='Mühendislik Fakültesi',
+        verbose_name='Fakülte Adı',
+    )
 
     class Meta:
         verbose_name = 'Bölüm'
         verbose_name_plural = 'Bölümler'
         ordering = ['code']
+
+    @staticmethod
+    def extract_numeric_code(student_number: str) -> str:
+        """Extract 3-digit department code from YYYY + DDD + NNN student numbers (e.g. '2023555064' -> '555')."""
+        digits = ''.join(ch for ch in (student_number or '') if ch.isdigit())
+        if len(digits) < 7:
+            return ''
+        return digits[4:7]
 
     @classmethod
     def resolve_from_student_number(cls, student_number: str):
@@ -31,10 +44,9 @@ class Department(models.Model):
         Infer Department from standard Turkish university student number format
         YYYY + DDD + NNN (e.g. '2023555064' -> '555').
         """
-        digits = ''.join(ch for ch in (student_number or '') if ch.isdigit())
-        if len(digits) < 7:
+        dept_digits = cls.extract_numeric_code(student_number)
+        if not dept_digits:
             return None
-        dept_digits = digits[4:7]
         return cls.objects.filter(numeric_code=dept_digits).first()
 
     def __str__(self) -> str:

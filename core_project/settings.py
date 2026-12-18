@@ -1,6 +1,7 @@
 """
 Django settings for core_project (University Management System - CEN317).
 """
+import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -30,7 +31,24 @@ SECRET_KEY = os.environ.get(
 
 DEBUG = os.environ.get('DEBUG', '1') == '1'
 
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '*').split(',')
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('ALLOWED_HOSTS', '127.0.0.1,localhost' if not DEBUG else '*').split(',')
+    if host.strip()
+]
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+if RENDER_EXTERNAL_HOSTNAME:
+    render_origin = f'https://{RENDER_EXTERNAL_HOSTNAME}'
+    if render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(render_origin)
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -56,6 +74,10 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+_HAS_WHITENOISE = importlib.util.find_spec('whitenoise') is not None
+if _HAS_WHITENOISE:
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 ROOT_URLCONF = 'core_project.urls'
 
@@ -117,7 +139,18 @@ def _postgres_available(cfg: dict) -> bool:
         return False
 
 
-if os.environ.get('USE_SQLITE') == '1' or not _postgres_available(POSTGRES_DB_CONFIG):
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if DATABASE_URL and os.environ.get('USE_SQLITE') != '1' and 'test' not in sys.argv:
+    import dj_database_url
+
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=not DEBUG,
+        )
+    }
+elif os.environ.get('USE_SQLITE') == '1' or not _postgres_available(POSTGRES_DB_CONFIG):
     DATABASES = {'default': SQLITE_DB_CONFIG}
 else:
     DATABASES = {'default': POSTGRES_DB_CONFIG}
@@ -141,8 +174,24 @@ USE_GLOBAL_TIME = (
     os.environ.get('USE_GLOBAL_TIME', '1') == '1' and 'test' not in sys.argv
 )
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+if _HAS_WHITENOISE:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        },
+    }
+
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

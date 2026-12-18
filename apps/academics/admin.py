@@ -5,8 +5,8 @@ from .models import AcademicTerm, Course, CourseMeeting, CourseOffering, CourseP
 
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
-    list_display = ('code', 'numeric_code', 'name')
-    search_fields = ('code', 'numeric_code', 'name')
+    list_display = ('code', 'numeric_code', 'name', 'faculty_name')
+    search_fields = ('code', 'numeric_code', 'name', 'faculty_name')
 
 
 @admin.register(AcademicTerm)

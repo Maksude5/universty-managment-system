@@ -90,15 +90,27 @@ python manage.py test
 
 Tüm kullanıcıların şifresi: **`Test1234!`**
 
-| Rol | Kullanıcı Adı | Ad Soyad / Bilgi | Panel Yönlendirmesi |
+Öğrenciler **öğrenci numarası**, **üniversite e-postası** (`<ogrenci_no>@ums.edu.tr`) veya **kullanıcı adı** ile giriş yapabilir. Girişte öğrenci numarasındaki bölüm kodu (`2023555064` → `555` CEN, `2023556001` → `556` EEE) veritabanındaki kayıtlı bölümle doğrulanır ve ilgili bölümün ders/yönetici ekranı açılır.
+
+| Rol | Kullanıcı Adı | Öğrenci No / E-posta | Bölüm / Bilgi |
 | :--- | :--- | :--- | :--- |
-| Yönetici (`ADMIN`) | `admin1` | Sistem Yöneticisi (`is_superuser=True`) | `/dashboard/admin/` |
-| Akademisyen (`ACADEMIC`) | `hoca1` | Dr. Öğr. Üyesi Ahmet Yılmaz | `/dashboard/staff/` |
-| Öğrenci (`STUDENT`) | `ogr1` | Maksude Meydanoğulları (`2023555064`) — `CEN101` notu `85 (BA)` | `/dashboard/student/` |
-| Öğrenci (`STUDENT`) | `ogr2` | Alperen Özcan (`2023555066`) — Ön koşul sağlanmadı (`CEN201` engelli) | `/dashboard/student/` |
-| Öğrenci (`STUDENT`) | `ogr3` | Doğan Murt (`2023555065`) | `/dashboard/student/` |
+| Merkezi Yönetici | `admin1` | `admin1@ums.edu.tr` | Tüm bölümler (`is_superuser=True`) |
+| Bölüm Yöneticisi | `admin_cen` | `admin.cen@ums.edu.tr` | **CEN (555)** — Bilgisayar Mühendisliği |
+| Bölüm Yöneticisi | `admin_eee` | `admin.eee@ums.edu.tr` | **EEE (556)** — Elektrik-Elektronik Mühendisliği |
+| Akademisyen | `hoca1` | `hoca1@ums.edu.tr` | **CEN (555)** — Dr. Öğr. Üyesi Ahmet Yılmaz |
+| Akademisyen | `hoca_eee` | `hoca.eee@ums.edu.tr` | **EEE (556)** — Doç. Dr. Zeynep Kaya |
+| Öğrenci | `ogr1` | `2023555064` / `2023555064@ums.edu.tr` | **CEN (555)** — Maksude Meydanoğulları (GANO 3.50, 45 AKTS) |
+| Öğrenci | `ogr2` | `2023555066` / `2023555066@ums.edu.tr` | **CEN (555)** — Alperen Özcan (35 AKTS) |
+| Öğrenci | `ogr3` | `2023555065` / `2023555065@ums.edu.tr` | **CEN (555)** — Doğan Murt (GANO 1.50, 35 AKTS) |
+| Öğrenci | `ogr_eee` | `2023556001` / `2023556001@ums.edu.tr` | **EEE (556)** — Elif Demir (GANO 3.50, 45 AKTS) |
 
 ### Örnek Dersler (`2026-2027 Güz`)
-- **CEN101 - Programlama I** (Kontenjan: 30)
-- **CEN201 - Veri Yapıları** (Kontenjan: 30, Ön Koşul: `CEN101`)
-- **CEN203 - Sayısal Tasarım** (Kontenjan: 1 — Son kontenjan ve eşzamanlılık testi için)
+- **CEN (555):** `CEN101`, `CEN201` (ön koşul `CEN101`), `CEN203` (kontenjan 1), `MAT101`, `FIZ101`, `CEN205`, `CEN207`, `CEN209`, `SEC201`, `SEC202` (saat çakışma demosu)
+- **EEE (556):** `EEE101`, `EEE201` (ön koşul `EEE101`), `EEE203`, `EEE205`, `EEE207`, `EEE209`, `EEE211`, `EEE_SEC1`, `EEE_SEC2`
+
+## Canlıya Alma (Render — Ücretsiz Django + PostgreSQL)
+
+Proje `render.yaml` Blueprint ve `build.sh` ile Render'a tek tıkla deploy edilmeye hazırdır:
+1. [render.com](https://render.com) üzerinde GitHub hesabınızla oturum açın.
+2. **New → Blueprint** seçeneğine tıklayıp `Maksude5/universty-managment-system` reposunu bağlayın.
+3. Render `render.yaml` dosyasını okuyup otomatik olarak `ums-db` (PostgreSQL) ve `ums-cen317` (Django / Gunicorn + WhiteNoise) servislerini oluşturur; ilk kurulumda `collectstatic`, `migrate` ve `seed_data` otomatik çalışır.

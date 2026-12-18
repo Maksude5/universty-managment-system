@@ -19,7 +19,9 @@ class DemoScheduleTests(TestCase):
     def test_sample_schedule_and_safe_repair(self):
         call_command('seed_data', stdout=StringIO())
         meetings = CourseMeeting.objects.all()
-        self.assertEqual(meetings.count(), 10)
+        self.assertEqual(meetings.filter(offering__course__department__code='CEN').count(), 10)
+        self.assertEqual(meetings.filter(offering__course__department__code='EEE').count(), 9)
+        self.assertEqual(meetings.count(), 19)
         self.assertEqual(meetings.filter(
             offering__course__code__in=['SEC201', 'SEC202'],
             day=5, start_time=time(9), end_time=time(11),
@@ -32,7 +34,7 @@ class DemoScheduleTests(TestCase):
         before = [list(model.objects.order_by('pk').values()) for model in (User, Enrollment, Grade)]
         for _ in range(2):
             call_command('seed_data', '--meetings-only', stdout=StringIO())
-        self.assertEqual(meetings.count(), 10)
+        self.assertEqual(meetings.count(), 19)
         self.assertTrue(meetings.filter(offering__course__code='FIZ101', room='B101').exists())
         custom.refresh_from_db()
         self.assertEqual((custom.start_time, custom.room), (time(14), 'D301'))

@@ -515,7 +515,7 @@ def admin_enrollment_approvals_view(request):
         )
         if selected_department is not None:
             offerings_qs = offerings_qs.filter(course__department=selected_department)
-            approved_qs = approved_qs.filter(student__department=selected_department)
+            approved_qs = approved_qs.filter(student_id__in=[s.id for s in students])
 
         active_offerings = offerings_qs.annotate(
             occupied_students=Count(

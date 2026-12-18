@@ -1,0 +1,24 @@
+databases:
+  - name: ums-db
+    plan: free
+    databaseName: ums_db
+    user: ums_user
+
+services:
+  - type: web
+    name: ums-cen317
+    runtime: python
+    plan: free
+    buildCommand: "bash build.sh"
+    startCommand: "gunicorn core_project.wsgi:application --workers 2 --threads 4 --timeout 120"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.3"
+      - key: DEBUG
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ums-db
+          property: connectionString

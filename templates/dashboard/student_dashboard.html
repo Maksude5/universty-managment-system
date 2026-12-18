@@ -90,12 +90,18 @@
                         {{ student_department.name }}
                         ({{ student_department.code }}{% if student_department.numeric_code %} · {{ student_department.numeric_code }}{% endif %})
                     </div>
-                    <div class="small text-muted">MÜHENDİSLİK FAKÜLTESİ</div>
+                    <div class="small text-muted text-uppercase">{{ student_department.faculty_name }}</div>
                 </div>
 
                 <!-- Dönem Kayıt / Onay Durumu -->
                 <div class="obs-strip obs-strip-info mb-2">
-                    <div class="small text-muted">Dönem Kayıt Durumu</div>
+                    {% if department_admin %}
+                        <div class="small text-dark mb-1">
+                            <strong>Bölüm Yöneticisi:</strong> {{ department_admin.get_full_name|default:department_admin.username }}
+                        </div>
+                    {% else %}
+                        <div class="small text-muted">Dönem Kayıt Durumu</div>
+                    {% endif %}
                     {% if ects_policy.is_approved %}
                         <div class="fw-bold text-success small mt-1">Yönetici Onayı Tamamlanmış</div>
                     {% elif ects_policy.is_finalized %}

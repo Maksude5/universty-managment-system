@@ -149,7 +149,9 @@
                     <div class="d-flex align-items-center gap-3 text-white">
                         <span class="small">
                             {{ user.get_full_name|default:user.username }}
-                            <span class="badge bg-light text-dark ms-1">{{ user.get_role_display }}</span>
+                            <span class="badge bg-light text-dark ms-1">
+                                {{ user.get_role_display }}{% if user.is_admin_role and user.department %} · {{ user.department.code }}{% if user.department.numeric_code %} ({{ user.department.numeric_code }}){% endif %}{% endif %}
+                            </span>
                         </span>
                         <form method="post" action="{% url 'logout' %}" class="m-0">
                             {% csrf_token %}
