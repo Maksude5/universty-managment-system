@@ -133,7 +133,13 @@
                                 <div class="border rounded py-2 px-1 bg-light h-100">
                                     <div class="text-muted" style="font-size: 0.72rem;">Harf Notu</div>
                                     <div class="mt-1">
-                                        {% if g and g.letter %}
+                                        {% if g and g.letter and not g.is_finalized %}
+                                            <span class="badge bg-warning text-dark">{{ g.letter }}</span>
+                                            <div class="small text-muted">Onay bekliyor</div>
+                                        {% elif g and g.is_finalized and card.is_failed_by_absence %}
+                                            <span class="badge bg-danger">DZ</span>
+                                            <div class="small text-danger">Devamsız</div>
+                                        {% elif g and g.is_finalized %}
                                             <span class="badge {% if g.is_passed %}bg-success{% else %}bg-danger{% endif %} fs-6">
                                                 {{ g.letter }}
                                             </span>

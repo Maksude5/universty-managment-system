@@ -307,11 +307,11 @@
                                     <span class="badge bg-light text-dark border ms-1">Seçmeli</span>
                                 {% endif %}
                                 {% if row.is_retake_failed %}
-                                    <span class="badge bg-danger ms-1">Alttan ({{ row.past_grade.letter }})</span>
+                                    <span class="badge bg-danger ms-1">Alttan ({{ row.past_grade.result_letter }})</span>
                                 {% elif row.is_retake_improve %}
-                                    <span class="badge bg-info text-dark ms-1">Yükseltme ({{ row.past_grade.letter }})</span>
+                                    <span class="badge bg-info text-dark ms-1">Yükseltme ({{ row.past_grade.result_letter }})</span>
                                 {% elif row.already_passed_high %}
-                                    <span class="badge bg-success ms-1">Geçildi ({{ row.past_grade.letter }})</span>
+                                    <span class="badge bg-success ms-1">Geçildi ({{ row.past_grade.result_letter }})</span>
                                 {% endif %}
                                 <div class="small text-muted">{{ row.offering.instructor }}</div>
                             </td>
@@ -323,7 +323,7 @@
                                 {% if row.prerequisites %}
                                     {% for rule in row.prerequisites %}
                                         {% if rule.prerequisite_course in row.missing_prerequisites %}
-                                            <span class="badge bg-danger">{{ rule.prerequisite_course.code }} - Sağlanmadı</span>
+                                            <span class="badge bg-danger">{{ rule.prerequisite_course.code }} - Sağlanmadı (en az {{ rule.min_grade }})</span>
                                         {% else %}
                                             <span class="badge bg-success">{{ rule.prerequisite_course.code }} - Sağlandı</span>
                                         {% endif %}

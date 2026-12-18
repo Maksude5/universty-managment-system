@@ -238,7 +238,7 @@
                             <td>
                                 {% if g and g.letter %}
                                     <strong>{{ g.score }}</strong>
-                                    <span class="badge badge-ums ms-1">{{ g.letter }}</span>
+                                    <span class="badge badge-ums ms-1">{% if row.is_failed_by_absence and g.is_finalized %}DZ{% else %}{{ g.letter }}{% endif %}</span>
                                     {% if g.failed_by_final_threshold %}
                                         <div><small class="text-danger">{% if g.final_absent %}Finale girmedi{% else %}Final barajı (&lt;{{ final_pass_threshold }}){% endif %}</small></div>
                                     {% endif %}
@@ -264,7 +264,11 @@
                             </td>
                             <td>
                                 {% if g and g.letter %}
-                                    {% if g.is_passed %}
+                                    {% if not g.is_finalized %}
+                                        <span class="badge bg-warning text-dark">Onay bekliyor</span>
+                                    {% elif row.is_failed_by_absence %}
+                                        <span class="badge bg-danger">Devamsız</span>
+                                    {% elif g.is_passed %}
                                         <span class="badge bg-success">Geçti</span>
                                     {% else %}
                                         <span class="badge bg-danger">Kaldı</span>

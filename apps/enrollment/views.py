@@ -17,6 +17,7 @@ from apps.enrollment.services import EnrollmentService, NO_RETAKE_LETTERS
 from apps.grades.models import FINAL_PASS_THRESHOLD, Grade, GradeChangeRequest
 from apps.grades.services import (
     ABSENCE_FAIL_PERCENT,
+    fails_attendance,
     calculate_transcript,
     get_student_ects_policy,
 )
@@ -129,9 +130,12 @@ def student_course_select_view(request):
         .select_related('enrollment__offering__course')
         .order_by('-enrollment__offering__term__start_date', '-pk')
     ):
+        if not g.is_finalized:
+            continue
+        g.result_letter = g.course_letter
         course_id = g.enrollment.offering.course_id
         previous = past_grades_by_course.get(course_id)
-        if previous is None or g.letter in NO_RETAKE_LETTERS:
+        if previous is None or g.result_letter in NO_RETAKE_LETTERS:
             past_grades_by_course[course_id] = g
 
     ects_policy = get_student_ects_policy(student_profile, active_term)
@@ -143,11 +147,11 @@ def student_course_select_view(request):
         enr = student_enrollments.get(off.id)
         past_grade = past_grades_by_course.get(off.course_id)
         already_passed_high = bool(
-            past_grade and past_grade.is_passed and past_grade.letter in NO_RETAKE_LETTERS
+            past_grade and past_grade.is_passed and past_grade.result_letter in NO_RETAKE_LETTERS
         )
-        is_retake_failed = bool(past_grade and not past_grade.is_passed)
+        is_retake_failed = bool(past_grade and (not past_grade.is_passed or past_grade.result_letter == 'DZ'))
         is_retake_improve = bool(
-            past_grade and past_grade.is_passed and past_grade.letter not in NO_RETAKE_LETTERS
+            past_grade and not is_retake_failed and past_grade.result_letter not in NO_RETAKE_LETTERS
         )
         is_active_selection = bool(
             enr and enr.status in (Enrollment.Status.PENDING, Enrollment.Status.APPROVED)
@@ -244,7 +248,7 @@ def _build_course_card(enrollment, student_profile):
         'excused_count': excused_count,
         'absence_rate': absence_rate,
         'session_details': session_details,
-        'is_failed_by_absence': total_sessions > 0 and absent_count * 100 >= ABSENCE_FAIL_PERCENT * total_sessions,
+        'is_failed_by_absence': fails_attendance(absent_count, total_sessions),
         'can_drop': bool(
             offering.term.is_active
             and enrollment.status == Enrollment.Status.PENDING

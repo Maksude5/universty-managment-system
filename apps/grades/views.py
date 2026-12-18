@@ -10,7 +10,7 @@ from apps.accounts.decorators import role_required
 from apps.attendance.models import AttendanceRecord, AttendanceSession
 from apps.enrollment.models import Enrollment
 from apps.grades.models import FINAL_PASS_THRESHOLD, Grade, GradeChangeRequest
-from apps.grades.services import ABSENCE_FAIL_PERCENT, GradeService
+from apps.grades.services import ABSENCE_FAIL_PERCENT, GradeService, fails_attendance
 
 
 def _parse_optional_score(raw_value: str, student_no: str, label: str, errors: list[str]):
@@ -324,7 +324,7 @@ def staff_grade_entry_view(request, offering_id: int):
                 'absent_count': absent_cnt,
                 'total_sessions': total_sessions,
                 'absence_rate': absence_rate,
-                'is_failed_by_absence': total_sessions > 0 and absent_cnt * 100 >= ABSENCE_FAIL_PERCENT * total_sessions,
+                'is_failed_by_absence': fails_attendance(absent_cnt, total_sessions),
             }
         )
 

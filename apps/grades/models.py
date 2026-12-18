@@ -162,6 +162,24 @@ class Grade(models.Model):
         return self.final_approved and not self.final_edit_unlocked
 
     @property
+    def is_finalized(self) -> bool:
+        """Only locked exam results and historical score-only records are official."""
+        if not self.letter or self.score is None:
+            return False
+        if not self.has_midterm_entry and not self.has_final_entry:
+            return not (self.midterm_edit_unlocked or self.final_edit_unlocked)
+        return self.is_midterm_locked and self.is_final_locked
+
+    @property
+    def course_letter(self):
+        """Keep exam marks intact when attendance is corrected after grading."""
+        from .services import attendance_failures
+
+        if self.is_finalized and attendance_failures([self.enrollment]):
+            return 'DZ'
+        return self.letter
+
+    @property
     def failed_by_final_threshold(self) -> bool:
         return (
             self.has_midterm_entry

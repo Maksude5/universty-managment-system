@@ -46,20 +46,33 @@ class EnrollmentService:
         min_points = LETTER_GRADE_POINTS.get(prereq.min_grade)
         if not min_points:
             return False
-        passed_grades = Grade.objects.filter(
+        passed_grades = Grade.objects.select_related('enrollment').filter(
             enrollment__student=student_profile,
             enrollment__offering__course=prereq.prerequisite_course,
             enrollment__status=Enrollment.Status.APPROVED,
             is_passed=True,
         ).exclude(letter='')
         for grade in passed_grades:
-            points = LETTER_GRADE_POINTS.get(grade.letter)
-            if points is not None and points >= min_points:
+            points = LETTER_GRADE_POINTS.get(grade.course_letter)
+            if grade.is_finalized and points is not None and points >= min_points:
                 return True
         return False
 
     @staticmethod
     def _check_prerequisites(student_profile, offering) -> None:
+        # Prevent re-enrolling in a course already passed with CC or higher.
+        prior_passes = Grade.objects.select_related('enrollment').filter(
+            enrollment__student=student_profile,
+            enrollment__offering__course=offering.course,
+            enrollment__status=Enrollment.Status.APPROVED,
+            is_passed=True,
+            letter__in=NO_RETAKE_LETTERS,
+        )
+        if any(grade.is_finalized and grade.course_letter != 'DZ' for grade in prior_passes):
+            raise ValidationError(
+                f"{offering.course.code} dersini zaten CC veya üzeri bir notla geçtiğiniz için tekrar alamazsınız."
+            )
+
         prerequisites = CoursePrerequisite.objects.filter(
             course=offering.course
         ).select_related('prerequisite_course')
@@ -218,19 +231,6 @@ class EnrollmentService:
         ).exists()
         if same_course_active:
             raise ValidationError('Bu dersi aynı dönem içinde zaten seçtiniz.')
-
-        # Prevent re-enrolling in a course already passed with CC or higher.
-        already_passed_high = Grade.objects.filter(
-            enrollment__student=student_profile,
-            enrollment__offering__course=offering.course,
-            enrollment__status=Enrollment.Status.APPROVED,
-            is_passed=True,
-            letter__in=NO_RETAKE_LETTERS,
-        ).exists()
-        if already_passed_high:
-            raise ValidationError(
-                f"{offering.course.code} dersini zaten CC veya üzeri bir notla geçtiğiniz için tekrar alamazsınız."
-            )
 
         EnrollmentService._check_prerequisites(student_profile, offering)
         check_schedule(student_profile, offering.term, offering)
