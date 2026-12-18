@@ -627,33 +627,10 @@ def admin_student_enrollments_view(request, student_id: int):
                 messages.error(request, error_msg)
             return redirect('admin_student_enrollments', student_id=student.id)
 
-        enrollment_id = request.POST.get('enrollment_id')
-        try:
-            enrollment_id_int = int(enrollment_id)
-        except (TypeError, ValueError):
-            messages.error(request, 'Geçersiz kayıt numarası.')
-            return redirect('admin_student_enrollments', student_id=student.id)
-
-        if not Enrollment.objects.filter(id=enrollment_id_int, student=student).exists():
-            messages.error(request, 'Bu başvuru seçili öğrenciye ait değil.')
-            return redirect('admin_student_enrollments', student_id=student.id)
-
-        try:
-            if action == 'reject':
-                enrollment = EnrollmentService.reject_enrollment_request(enrollment_id_int)
-                messages.warning(
-                    request,
-                    f"{enrollment.offering.course.code} başvurusu reddedildi ve kontenjan serbest bırakıldı.",
-                )
-            else:
-                messages.error(
-                    request,
-                    'Dersler tek tek değil, "Tüm Dersleri Onayla" ile toplu olarak onaylanmalıdır.',
-                )
-        except ValidationError as exc:
-            error_msg = '; '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
-            messages.error(request, error_msg)
-
+        messages.error(
+            request,
+            'Dersler tek tek reddedilemez veya onaylanamaz. Tüm dersleri tek seferde onaylayın ya da öğrenciyi yanına çağırıp tekrar kayda açın.',
+        )
         return redirect('admin_student_enrollments', student_id=student.id)
 
     term_enrollments = (

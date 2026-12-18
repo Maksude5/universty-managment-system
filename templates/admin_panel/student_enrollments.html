@@ -101,16 +101,21 @@
             {% if ects_policy.registration.status == 'REVISION_REQUESTED' %}
                 <span>Öğrencinin yeniden kesinleştirmesi bekleniyor.</span>
             {% endif %}
-            <form method="post" class="m-0" onsubmit="return confirm('Bu öğrencinin bekleyen TÜM dersleri ({{ pending_enrollments|length }} ders) aynı anda onaylanacaktır. Devam edilsin mi?');">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="approve_all">
-                <button type="submit"
-                        class="btn btn-light btn-sm fw-semibold text-ums"
-                        {% if not can_approve_now or ects_policy.registration.status == 'REVISION_REQUESTED' or not ects_policy.meets_min_ects or ects_policy.exceeds_max_ects %}disabled{% endif %}
-                        title="{% if not can_approve_now %}Ders seçim süresi bittikten sonra onaylayabilirsiniz{% endif %}">
-                    Tüm Dersleri Onayla (Tek Seferde)
-                </button>
-            </form>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <a href="#reopenCard" class="btn btn-warning btn-sm fw-semibold">
+                    Öğrenciyi Yanına Çağır
+                </a>
+                <form method="post" class="m-0" onsubmit="return confirm('Bu öğrencinin bekleyen TÜM dersleri ({{ pending_enrollments|length }} ders) aynı anda onaylanacaktır. Devam edilsin mi?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="approve_all">
+                    <button type="submit"
+                            class="btn btn-light btn-sm fw-semibold text-ums"
+                            {% if not can_approve_now or ects_policy.registration.status == 'REVISION_REQUESTED' or not ects_policy.meets_min_ects or ects_policy.exceeds_max_ects %}disabled{% endif %}
+                            title="{% if not can_approve_now %}Ders seçim süresi bittikten sonra onaylayabilirsiniz{% endif %}">
+                        Tüm Dersleri Onayla (Tek Seferde)
+                    </button>
+                </form>
+            </div>
         {% endif %}
     </div>
     <div class="table-responsive bg-white">
@@ -123,7 +128,6 @@
                     <th>Öğretim Üyesi</th>
                     <th>Kontenjan (Rezerve)</th>
                     <th>Başvuru Tarihi</th>
-                    <th class="text-end">İşlem</th>
                 </tr>
             </thead>
             <tbody>
@@ -149,19 +153,10 @@
                             {% endif %}
                         </td>
                         <td class="small">{{ enr.created_at|date:"d.m.Y H:i" }}</td>
-                        <td class="text-end text-nowrap">
-                            <form method="post" class="d-inline" onsubmit="return confirm('{{ enr.offering.course.code }} başvurusunu reddedip kontenjanı serbest bırakmak istiyor musunuz?');">
-                                {% csrf_token %}
-                                <input type="hidden" name="enrollment_id" value="{{ enr.id }}">
-                                <button type="submit" name="action" value="reject" class="btn btn-outline-danger btn-sm" {% if not can_approve_now %}disabled{% endif %}>
-                                    Reddet
-                                </button>
-                            </form>
-                        </td>
                     </tr>
                 {% empty %}
                     <tr>
-                        <td colspan="7" class="text-center text-muted py-4">Bu öğrencinin onay bekleyen ders başvurusu bulunmuyor.</td>
+                        <td colspan="6" class="text-center text-muted py-4">Bu öğrencinin onay bekleyen ders başvurusu bulunmuyor.</td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -171,9 +166,9 @@
 
 <!-- Sorun Varsa: Öğrenciyi Çağır / Tekrar Ders Kaydına Aç -->
 {% if active_term %}
-<div class="card shadow-sm border-0 mb-4">
+<div id="reopenCard" class="card shadow-sm border-0 mb-4">
     <div class="card-header bg-light fw-semibold text-ums">
-        Öğrenciyi Tekrar Ders Kaydına Aç
+        Öğrenciyi Yanına Çağır &amp; Tekrar Ders Kaydına Aç
     </div>
     <div class="card-body bg-white">
         <form method="post" class="row g-2 align-items-end">
@@ -199,7 +194,7 @@
             </div>
             <div class="col-sm-8 col-md-4 text-md-end">
                 <button type="submit" class="btn btn-warning btn-sm fw-semibold w-100">
-                    Öğrenciyi Çağır &amp; Kayda Aç
+                    Öğrenciyi Yanına Çağır &amp; Kayda Aç
                 </button>
             </div>
             {% if approved_enrollments %}

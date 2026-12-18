@@ -762,3 +762,21 @@ class EctsCreditLimitAndUniversityRulesTests(TestCase):
         html = self.client.get('/student/courses/').content.decode()
         self.assertIn('Dönem Ders Kaydınız Onaylandı', html)
         self.assertNotIn('Yönetici Onayı Bekleniyor', html)
+
+        # Admin student detail page does not expose individual 'Reddet' and blocks action='reject'
+        enr_low = Enrollment.objects.create(
+            student=self.low_student,
+            offering=self.active_offerings[0],
+            status=Enrollment.Status.PENDING,
+        )
+        admin_user = User.objects.create_user(
+            username='admin_bulk_only', password='Test1234!', role=User.Role.ADMIN
+        )
+        self.client.force_login(admin_user)
+        detail_url = f'/admin-panel/approvals/student/{self.low_student.id}/'
+        detail_html = self.client.get(detail_url).content.decode()
+        self.assertNotIn('name="action" value="reject"', detail_html)
+        self.assertIn('Öğrenciyi Yanına Çağır', detail_html)
+        self.client.post(detail_url, {'action': 'reject', 'enrollment_id': enr_low.id})
+        enr_low.refresh_from_db()
+        self.assertEqual(enr_low.status, Enrollment.Status.PENDING)
