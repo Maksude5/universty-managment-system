@@ -10,7 +10,8 @@ services:
     runtime: python
     plan: free
     buildCommand: "bash build.sh"
-    startCommand: "gunicorn core_project.wsgi:application --workers 2 --threads 4 --timeout 120"
+    startCommand: "gunicorn core_project.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile -"
+    healthCheckPath: /login/
     envVars:
       - key: PYTHON_VERSION
         value: "3.13.3"

@@ -732,3 +732,33 @@ class EctsCreditLimitAndUniversityRulesTests(TestCase):
         self.assertEqual(bad_resp.status_code, 200)
         self.assertIn('999', bad_resp.content.decode())
         self.assertFalse(bad_resp.wsgi_request.user.is_authenticated)
+
+    def test_completed_term_blocks_reselection_and_syncs_status(self):
+        # Approve 6 courses (30 ECTS) for high_student while leaving TermRegistration stale (SUBMITTED)
+        for off in self.active_offerings[:6]:
+            Enrollment.objects.create(
+                student=self.high_student,
+                offering=off,
+                status=Enrollment.Status.APPROVED,
+            )
+        TermRegistration.objects.create(
+            student=self.high_student,
+            term=self.active_term,
+            status=TermRegistration.Status.SUBMITTED,
+        )
+
+        # Even if registration window is open, completed approved load blocks re-selection
+        policy = get_student_ects_policy(self.high_student, self.active_term)
+        self.assertTrue(policy['is_approved'])
+        self.assertFalse(policy['can_modify'])
+
+        with self.assertRaises(ValidationError):
+            EnrollmentService.submit_enrollment_request(
+                self.high_student, self.active_offerings[6].id
+            )
+
+        # Course selection page shows approved/completed state, not 'Onay Bekleniyor'
+        self.client.force_login(self.high_student.user)
+        html = self.client.get('/student/courses/').content.decode()
+        self.assertIn('Dönem Ders Kaydınız Onaylandı', html)
+        self.assertNotIn('Yönetici Onayı Bekleniyor', html)

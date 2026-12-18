@@ -110,6 +110,25 @@ class EnrollmentService:
             if registration.is_reopened_for_student:
                 return
 
+        # Also block if the student already completed and got approved for a full term load (>=30 ECTS)
+        # with no pending courses (e.g. approved individually or via admin without updating TermRegistration).
+        approved_ects = sum(
+            Enrollment.objects.filter(
+                student=student_profile,
+                offering__term=term,
+                status=Enrollment.Status.APPROVED,
+            ).values_list('offering__course__ects', flat=True)
+        )
+        has_pending = Enrollment.objects.filter(
+            student=student_profile,
+            offering__term=term,
+            status=Enrollment.Status.PENDING,
+        ).exists()
+        if approved_ects >= MIN_SEMESTER_ECTS and not has_pending:
+            raise ValidationError(
+                'Bu dönem için ders seçiminiz tamamlanıp onaylanmıştır. Dönem değişmeden tekrar ders seçimi yapamazsınız.'
+            )
+
         if term.is_registration_open:
             return
 
@@ -203,6 +222,15 @@ class EnrollmentService:
             Enrollment.Status.APPROVED,
         ):
             raise ValidationError('Bu derse zaten aktif veya bekleyen bir başvurunuz var.')
+
+        same_course_active = Enrollment.objects.filter(
+            student=student_profile,
+            offering__term=offering.term,
+            offering__course=offering.course,
+            status__in=[Enrollment.Status.PENDING, Enrollment.Status.APPROVED],
+        ).exists()
+        if same_course_active:
+            raise ValidationError('Bu dersi aynı dönem içinde zaten seçtiniz.')
 
         EnrollmentService._check_prerequisites(student_profile, offering)
         check_schedule(student_profile, offering.term, offering)
@@ -546,6 +574,24 @@ class EnrollmentService:
 
         enrollment.status = Enrollment.Status.APPROVED
         enrollment.save(update_fields=['status'])
+
+        # If all pending courses for this term are now approved and >=30 ECTS is met,
+        # synchronize TermRegistration to APPROVED so the student cannot re-select in the same term.
+        remaining_pending = Enrollment.objects.filter(
+            student=enrollment.student,
+            offering__term=offering.term,
+            status=Enrollment.Status.PENDING,
+        ).exists()
+        if not remaining_pending and (approved_ects + offering.course.ects) >= MIN_SEMESTER_ECTS:
+            now = get_current_time()
+            registration, _ = TermRegistration.objects.get_or_create(
+                student=enrollment.student,
+                term=offering.term,
+            )
+            registration.status = TermRegistration.Status.APPROVED
+            registration.approved_at = now
+            registration.reopen_until = None
+            registration.save(update_fields=['status', 'approved_at', 'reopen_until'])
         return enrollment
 
     @staticmethod
