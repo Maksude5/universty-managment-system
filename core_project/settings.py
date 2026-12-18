@@ -147,7 +147,7 @@ if DATABASE_URL and os.environ.get('USE_SQLITE') != '1' and 'test' not in sys.ar
         'default': dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
-            ssl_require=not DEBUG,
+            ssl_require=not DEBUG and 'render.com' in DATABASE_URL,
         )
     }
 elif os.environ.get('USE_SQLITE') == '1' or not _postgres_available(POSTGRES_DB_CONFIG):
