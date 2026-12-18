@@ -167,15 +167,21 @@ def get_student_ects_policy(student_profile, term) -> dict:
         ).first()
 
     is_reopened = bool(registration and registration.is_reopened_for_student)
-    is_finalized = bool(
-        registration
-        and registration.status in (
-            TermRegistration.Status.SUBMITTED,
-            TermRegistration.Status.APPROVED,
-        )
+    has_completed_approved_load = bool(
+        not is_reopened
+        and approved_ects >= min_ects
+        and pending_ects == 0
     )
     is_approved = bool(
-        registration and registration.status == TermRegistration.Status.APPROVED
+        (registration and registration.status == TermRegistration.Status.APPROVED)
+        or has_completed_approved_load
+    )
+    is_finalized = bool(
+        is_approved
+        or (
+            registration
+            and registration.status == TermRegistration.Status.SUBMITTED
+        )
     )
     # Once finalized (frozen) or approved, student CANNOT modify courses unless admin explicitly recalls them.
     can_modify = bool(

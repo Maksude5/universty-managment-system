@@ -37,14 +37,39 @@
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body text-center py-4 bg-white">
             <span class="badge bg-success mb-2 px-3 py-2">Dönem Ders Kaydınız Onaylandı ✓</span>
-            <h5 class="text-ums fw-bold mb-2">Ders Seçimi Kilitlendi</h5>
+            <h5 class="text-ums fw-bold mb-2">Bu Dönem İçin Ders Seçimi Tamamlandı</h5>
             <p class="text-muted mb-3">
-                <strong>{{ active_term.name }}</strong> dönemi ders kaydınız yönetici tarafından onaylanmıştır
-                (<strong>{{ ects_policy.approved_ects }} AKTS</strong>). Yeni ders ekleme veya çıkarma yapılamaz.
+                <strong>{{ active_term.name }}</strong> dönemi ders kaydınız onaylanmıştır
+                (<strong>{{ ects_policy.approved_ects }} AKTS</strong>). Yeni bir dönem açılmadan tekrar ders seçimi yapılamaz.
             </p>
             <a href="{% url 'student_my_courses' %}" class="btn btn-ums btn-sm">Derslerime Git</a>
         </div>
     </div>
+    {% if selected_rows %}
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-light fw-semibold text-ums d-flex justify-content-between align-items-center">
+                <span>Onaylanmış Dönem Dersleriniz ({{ selected_rows|length }})</span>
+                <span class="badge bg-success">{{ ects_policy.approved_ects }} AKTS</span>
+            </div>
+            <div class="card-body bg-white">
+                <div class="row row-cols-1 row-cols-md-2 g-2">
+                    {% for row in selected_rows %}
+                        <div class="col">
+                            <div class="border rounded px-3 py-2 d-flex justify-content-between align-items-center bg-light">
+                                <div>
+                                    <strong class="text-ums">{{ row.offering.course.code }}</strong>
+                                    <span class="small ms-1">{{ row.offering.course.title }}</span>
+                                    {% include 'student/meeting_times.html' %}
+                                    <div class="small text-muted">{{ row.offering.course.ects }} AKTS</div>
+                                </div>
+                                <span class="badge bg-success">Onaylı</span>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    {% endif %}
 {% elif ects_policy.is_finalized %}
     <div class="card shadow-sm border-0 mb-4">
         <div class="card-body text-center py-4 bg-white">
@@ -74,7 +99,11 @@
                                     {% include 'student/meeting_times.html' %}
                                     <div class="small text-muted">{{ row.offering.course.ects }} AKTS</div>
                                 </div>
-                                <span class="badge bg-warning text-dark">Onay Bekliyor</span>
+                                {% if row.enrollment.status == 'APPROVED' %}
+                                    <span class="badge bg-success">Onaylı</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark">Onay Bekliyor</span>
+                                {% endif %}
                             </div>
                         </div>
                     {% endfor %}

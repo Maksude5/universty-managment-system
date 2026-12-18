@@ -12,7 +12,13 @@
         </p>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimi</a>
+        {% if selected_term and selected_term.is_active and ects_policy.is_approved %}
+            <span class="badge bg-success px-3 py-2">Dönem Kaydı Tamamlandı ✓</span>
+        {% elif selected_term and selected_term.is_active and ects_policy.is_finalized %}
+            <span class="badge bg-primary px-3 py-2">Onay Bekleniyor</span>
+        {% else %}
+            <a href="{% url 'student_course_select' %}" class="btn btn-ums btn-sm">Ders Seçimi</a>
+        {% endif %}
     </div>
 </div>
 
