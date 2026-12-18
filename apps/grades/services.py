@@ -24,6 +24,35 @@ HIGH_GPA_THRESHOLD = Decimal('3.00')
 ABSENCE_FAIL_PERCENT = 30
 
 
+def fails_attendance(absent, total):
+    return total > 0 and absent * 100 >= ABSENCE_FAIL_PERCENT * total
+
+
+def attendance_failures(enrollments):
+    """Look up absences for a transcript in one query, including sessions without records."""
+    from django.db.models import Count, Q
+    from apps.attendance.models import AttendanceRecord, AttendanceSession
+
+    students = {e.student_id for e in enrollments}
+    offerings = {e.offering_id for e in enrollments}
+    if not students:
+        return set()
+    counts = AttendanceSession.objects.filter(
+        offering_id__in=offerings,
+    ).order_by().values('offering_id').annotate(
+        total=Count('pk', distinct=True),
+        **{
+            f'absent_{sid}': Count('pk', filter=Q(
+                records__student_id=sid, records__status=AttendanceRecord.Status.ABSENT,
+            )) for sid in students
+        },
+    )
+    return {
+        (sid, row['offering_id']) for row in counts for sid in students
+        if fails_attendance(row[f'absent_{sid}'], row['total'])
+    }
+
+
 def get_academic_standing(gpa: Decimal | None) -> tuple[str, str]:
     """Return (label, bootstrap_badge_class) for a student's cumulative GPA."""
     if gpa is None:
@@ -46,6 +75,8 @@ def max_ects_for_gpa(gpa: Decimal | None) -> int:
 
 def calculate_transcript(enrollments):
     """Return cumulative AKTS-weighted GPA, per-term DNO, standing, and grouped rows."""
+    enrollments = list(enrollments)
+    failures = attendance_failures(enrollments)
     term_groups = []
     groups_by_term_id = {}
     total_ects = 0
@@ -71,7 +102,11 @@ def calculate_transcript(enrollments):
             groups_by_term_id[term.id] = group
             term_groups.append(group)
 
-        group['rows'].append({'enrollment': enrollment, 'grade': grade})
+        if grade is not None and not grade.is_finalized:
+            grade = None
+        failed = (enrollment.student_id, enrollment.offering_id) in failures
+        letter = ('DZ' if failed else grade.letter) if grade else ''
+        group['rows'].append({'enrollment': enrollment, 'grade': grade, 'letter': letter})
         if ects > 0:
             group['total_ects'] += ects
         if credits > 0:
@@ -79,7 +114,7 @@ def calculate_transcript(enrollments):
 
         if grade is None or not grade.letter or ects <= 0:
             continue
-        grade_points = LETTER_GRADE_POINTS.get(grade.letter)
+        grade_points = Decimal('0') if failed else LETTER_GRADE_POINTS.get(letter)
         if grade_points is None:
             continue
 

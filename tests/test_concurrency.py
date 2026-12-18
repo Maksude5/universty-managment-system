@@ -17,6 +17,7 @@ from apps.accounts.models import AcademicStaffProfile, StudentProfile, User
 from apps.enrollment.models import Enrollment
 from apps.enrollment.services import EnrollmentService
 from apps.grades.models import Grade
+from apps.grades.services import get_student_ects_policy, get_student_gpa
 
 
 class PrerequisiteAndGradeTests(TestCase):
@@ -56,6 +57,129 @@ class PrerequisiteAndGradeTests(TestCase):
         self.off_201 = CourseOffering.objects.create(
             course=self.cen201, term=self.active_term, instructor=self.staff, quota=30
         )
+
+    def _prior_result(self, score, approved=True):
+        past = Enrollment.objects.create(
+            student=self.s1, offering=self.past_off_101, status=Enrollment.Status.APPROVED,
+        )
+        return Grade.objects.create(
+            enrollment=past, midterm_score=score, final_score=score,
+            midterm_approved=True, final_approved=approved,
+        )
+
+    def test_draft_final_cannot_unlock_course_or_raise_limit(self):
+        grade = self._prior_result(90, approved=False)
+        self.client.force_login(self.s1.user)
+        self.assertContains(self.client.get('/student/courses/'), 'CEN101 - Sağlanmadı (en az CC)')
+        with self.assertRaisesMessage(ValidationError, 'Ön koşul'):
+            EnrollmentService.submit_enrollment_request(self.s1, self.off_201.pk)
+        self.assertIsNone(get_student_gpa(self.s1))
+        self.assertEqual(get_student_ects_policy(self.s1, self.active_term)['max_ects'], 35)
+        grade.final_approved = True
+        grade.save()
+        self.assertEqual(get_student_gpa(self.s1), 4)
+        self.assertEqual(get_student_ects_policy(self.s1, self.active_term)['max_ects'], 45)
+        self.assertContains(self.client.get('/student/courses/'), 'CEN101 - Sağlandı')
+
+    def test_cc_boundary_for_prerequisite(self):
+        result = self._prior_result(69)
+        self.assertEqual(result.letter, 'DC')
+        with self.assertRaisesMessage(ValidationError, 'Ön koşul'):
+            EnrollmentService.submit_enrollment_request(self.s1, self.off_201.pk)
+        result.midterm_score = result.final_score = 70
+        result.save()
+        self.assertEqual(result.letter, 'CC')
+        request = EnrollmentService.submit_enrollment_request(self.s1, self.off_201.pk)
+        self.assertEqual(request.status, Enrollment.Status.PENDING)
+
+    def test_reopened_grade_rechecked_on_approval(self):
+        result = self._prior_result(75)
+        request = EnrollmentService.submit_enrollment_request(self.s1, self.off_201.pk)
+        for field in ('final_edit_unlocked', 'midterm_edit_unlocked'):
+            with self.subTest(field=field):
+                setattr(result, field, True)
+                result.save()
+                self.assertIsNone(get_student_gpa(self.s1))
+                with self.assertRaisesMessage(ValidationError, 'Ön koşul'):
+                    EnrollmentService.approve_enrollment_request(request.pk)
+                request.refresh_from_db()
+                self.assertEqual(request.status, Enrollment.Status.PENDING)
+                setattr(result, field, False)
+        result.save()
+        EnrollmentService.approve_enrollment_request(request.pk)
+        request.refresh_from_db()
+        self.assertEqual(request.status, Enrollment.Status.APPROVED)
+
+    def test_draft_grade_does_not_block_retake(self):
+        result = self._prior_result(85, approved=False)
+        repeat = CourseOffering.objects.create(
+            course=self.cen101, term=self.active_term, instructor=self.staff, quota=30,
+        )
+        request = EnrollmentService.submit_enrollment_request(self.s1, repeat.pk)
+        self.assertEqual(request.status, Enrollment.Status.PENDING)
+
+        result.final_approved = True
+        result.save()
+        with self.assertRaisesMessage(ValidationError, 'tekrar alamazsınız'):
+            EnrollmentService.approve_enrollment_request(request.pk)
+        request.refresh_from_db()
+        self.assertEqual(request.status, Enrollment.Status.PENDING)
+
+    def _attendance(self, absent, total):
+        from apps.attendance.models import AttendanceRecord, AttendanceSession
+
+        records = []
+        for i in range(total):
+            session = AttendanceSession.objects.create(
+                offering=self.past_off_101, session_date=date(2026, 3, 1), sequence=i + 1,
+            )
+            records.append(AttendanceRecord.objects.create(
+                student=self.s1, session=session,
+                status=AttendanceRecord.Status.ABSENT if i < absent else AttendanceRecord.Status.PRESENT,
+            ))
+        return records
+
+    def test_full_absence_blocks_high_grade_and_allows_repeat(self):
+        grade = self._prior_result(95)
+        self._attendance(10, 10)
+        self.assertEqual(grade.course_letter, 'DZ')
+        self.assertEqual(get_student_gpa(self.s1), 0)
+        with self.assertRaisesMessage(ValidationError, 'Ön koşul'):
+            EnrollmentService.submit_enrollment_request(self.s1, self.off_201.pk)
+        repeat = CourseOffering.objects.create(
+            course=self.cen101, term=self.active_term, instructor=self.staff, quota=30,
+        )
+        self.client.force_login(self.s1.user)
+        response = self.client.get('/student/courses/')
+        self.assertContains(response, 'Alttan (DZ)')
+        self.assertContains(response, 'CEN101 - Sağlanmadı')
+        self.assertContains(self.client.get('/dashboard/student/'), 'DZ')
+        request = EnrollmentService.submit_enrollment_request(self.s1, repeat.pk)
+        self.assertEqual(request.status, Enrollment.Status.PENDING)
+
+    def test_exact_absence_limit_and_correction(self):
+        grade = self._prior_result(85)
+        records = self._attendance(3, 10)
+        self.assertEqual(grade.course_letter, 'DZ')
+        self.assertEqual(get_student_gpa(self.s1), 0)
+        records[0].status = 'EXCUSED'
+        records[0].save()
+        self.assertEqual(grade.course_letter, 'BA')
+        self.assertEqual(get_student_gpa(self.s1), 3.5)
+        EnrollmentService.submit_enrollment_request(self.s1, self.off_201.pk)
+
+    def test_absence_does_not_finalize_draft(self):
+        self._prior_result(90, approved=False)
+        self._attendance(1, 1)
+        self.assertIsNone(get_student_gpa(self.s1))
+
+    def test_absence_rechecked_before_approval(self):
+        self._prior_result(90)
+        request = EnrollmentService.submit_enrollment_request(self.s1, self.off_201.pk)
+        self._attendance(3, 10)
+        with self.assertRaisesMessage(ValidationError, 'Ön koşul'):
+            EnrollmentService.approve_enrollment_request(request.pk)
+
     def test_course_selection_buttons(self):
         self.client.force_login(self.s1.user)
         url = '/student/courses/'

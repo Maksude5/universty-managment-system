@@ -276,6 +276,7 @@ class MidtermFinalAndLockWorkflowTests(TestCase):
         html = resp.content.decode()
         self.assertIn('Ara Toplam', html)
         self.assertIn('BA', html)
+        self.assertIn('Onay bekliyor', html)
 
 
 class EctsCreditLimitAndUniversityRulesTests(TestCase):
@@ -318,13 +319,19 @@ class EctsCreditLimitAndUniversityRulesTests(TestCase):
         enr_h = Enrollment.objects.create(
             student=self.high_student, offering=past_off, status=Enrollment.Status.APPROVED
         )
-        Grade.objects.create(enrollment=enr_h, midterm_score=85, final_score=85)
+        Grade.objects.create(
+            enrollment=enr_h, midterm_score=85, final_score=85,
+            midterm_approved=True, final_approved=True,
+        )
 
         # low_student gets DC (1.50 < 3.00 -> 35 ECTS cap)
         enr_l = Enrollment.objects.create(
             student=self.low_student, offering=past_off, status=Enrollment.Status.APPROVED
         )
-        Grade.objects.create(enrollment=enr_l, midterm_score=65, final_score=65)
+        Grade.objects.create(
+            enrollment=enr_l, midterm_score=65, final_score=65,
+            midterm_approved=True, final_approved=True,
+        )
 
         # Create 10 active courses of 5 ECTS each (total 50 ECTS)
         self.active_offerings = []

@@ -58,7 +58,7 @@
                                 <div class="small text-muted">Ara Toplam / Harf</div>
                                 <div class="fw-bold fs-6">
                                     {% if row.grade.letter %}
-                                        {{ row.grade.score }} <span class="badge badge-ums ms-1">{{ row.grade.letter }}</span>
+                                        {{ row.grade.score }} <span class="badge badge-ums ms-1">{{ row.grade.course_letter }}</span>
                                     {% elif row.grade.subtotal_score is not None %}
                                         {{ row.grade.subtotal_score }} <span class="text-muted small">/ {{ row.enrollment.offering.midterm_weight }}</span>
                                     {% else %}
@@ -69,7 +69,11 @@
                         </div>
                         <p class="mb-0">
                             Durum:
-                            {% if row.grade.letter %}
+                            {% if row.grade.letter and not row.grade.is_finalized %}
+                                <span class="badge bg-warning text-dark">Onay bekliyor</span>
+                            {% elif row.grade.is_finalized and row.is_failed_by_absence %}
+                                <span class="badge bg-danger">DZ (Devamsız)</span>
+                            {% elif row.grade.is_finalized %}
                                 {% if row.grade.is_passed %}
                                     <span class="badge bg-success">Geçti</span>
                                 {% else %}
